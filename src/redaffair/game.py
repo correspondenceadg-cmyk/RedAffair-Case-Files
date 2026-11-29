@@ -164,6 +164,7 @@ def play_game():
     corruption_planted = None
     tainted_evidence = False
     talk_history = {}
+    fired_events = set()
     countenance_used = False
 
     for s in suspects:
@@ -256,6 +257,19 @@ def play_game():
         return False
 
     # ---------- Location Description ----------
+    def fire_free_events(room):
+        for event in case.special_events:
+            if event.trigger_mode != "free":
+                continue
+            if event.event_id in fired_events:
+                continue
+            if event.trigger and event.trigger != room:
+                continue
+            fired_events.add(event.event_id)
+            if event.prose:
+                print(f"\n{RED}[EVENT] {event.prose}{RESET}")
+            if sfx_queue: sfx_queue.put('lvlup')
+
     def describe_location():
         loc = locations[current_location]
         desc = loc["desc"]
@@ -294,6 +308,7 @@ def play_game():
             clear_screen()
             hud()
             describe_location()
+            fire_free_events(current_location)
         else:
             print("Not a room. Try: counter, dining, kitchen, office, bathroom, freezer.")
 
