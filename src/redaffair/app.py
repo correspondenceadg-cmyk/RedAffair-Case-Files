@@ -92,7 +92,7 @@ try:
 except ImportError:
     CASE_SELECT_ENTRIES = {"classic": {"display_name": "The Red Affair"}}
 
-FONT_PATH = asset_path('fonts/DepartureMono.ttf')
+FONT_PATH = asset_path('fonts/thirdman.ttf')
 FONT_PATH_DYSLEXIC = asset_path('fonts/OpenDyslexicAlta-Regular.otf')
 FONT_PATH_LOGO = asset_path('fonts/thirdman.ttf')
 
