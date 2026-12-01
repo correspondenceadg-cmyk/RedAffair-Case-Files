@@ -23,6 +23,7 @@ include = ["redaffair*", "redaffair_case_files*"]
 [tool.setuptools.package-data]
 redaffair = [
     "assets/*.png",
+    "assets/ascii/*.txt",
     "audio/*.ogg",
     "audio/sfx/*.ogg",
     "fonts/*.otf",

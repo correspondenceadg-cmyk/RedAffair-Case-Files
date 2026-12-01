@@ -6,6 +6,9 @@ cheat_god_mode = False
 cheat_infinite_countenance = False
 active_case_id = "classic"
 active_seed = 0
+death_art = ""
+win_art = ""
+escape_art = ""
 
 def play_game():
     RED = '\033[31m'
@@ -194,16 +197,16 @@ def play_game():
 
     # ---------- HUD ----------
     def hud():
-        print(RED + BLACK_BG + "╔══ HUD ═══════════════════════════════════════════╗")
-        print(f"║ Location: {current_location.ljust(8)}  Cuffs: {handcuffs}/3    HP: {player['hp']}/{player['max_hp']}   ║")
-        print(f"║ Evidence: {len(clues)}/{TOTAL_NON_MISLEADING}                            ║")
-        print("╚══════════════════════════════════════════════════╝" + RESET)
+        print(RED + BLACK_BG + "+== HUD ===========================================+")
+        print(f"| Location: {current_location.ljust(8)}  Cuffs: {handcuffs}/3    HP: {player['hp']}/{player['max_hp']}   |")
+        print(f"| Evidence: {len(clues)}/{TOTAL_NON_MISLEADING}                            |")
+        print("+==================================================+" + RESET)
 
     # ---------- Evidence Management ----------
     def add_evidence(ev_id):
         if ev_id not in clues:
             clues.add(ev_id)
-            print(f"{RED}📋 Evidence: {evidence_display_name(ev_id)} ({len(clues)}/{TOTAL_NON_MISLEADING}){RESET}")
+            print(f"{RED}Evidence: {evidence_display_name(ev_id)} ({len(clues)}/{TOTAL_NON_MISLEADING}){RESET}")
             player["xp"] += 1
             if player["xp"] >= player["xp_to_next"]:
                 level_up()
@@ -211,7 +214,7 @@ def play_game():
     def remove_evidence(ev_id):
         if ev_id in clues:
             clues.remove(ev_id)
-            print(f"{RED}📋 Evidence lost: {evidence_display_name(ev_id)} ({len(clues)}/{TOTAL_NON_MISLEADING}){RESET}")
+            print(f"{RED}Evidence lost: {evidence_display_name(ev_id)} ({len(clues)}/{TOTAL_NON_MISLEADING}){RESET}")
 
     # ---------- Level Up ----------
     def level_up():
@@ -225,7 +228,9 @@ def play_game():
         spec_increase = random.randint(5, 10) / 100.0
         player["regular_hit_chance"] = min(player["regular_hit_chance"] + reg_increase, 0.95)
         player["special_hit_chance"] = min(player["special_hit_chance"] + spec_increase, 0.95)
-        print(f"{RED}🎉 LEVEL UP! Level {player['level']}. HP: {player['hp']}/{player['max_hp']}{RESET}")
+        if win_art:
+            print("##ART##" + win_art)
+        print(f"{RED}LEVEL UP! Level {player['level']}. HP: {player['hp']}/{player['max_hp']}{RESET}")
         if sfx_queue: sfx_queue.put('lvlup')
 
     # ---------- Trust ----------
@@ -462,9 +467,9 @@ def play_game():
     # ---------- Notepad ----------
     def show_notepad():
         if not clues:
-            print(RED + BLACK_BG + "╔══ NOTEPAD ═══════════════════════════════════════╗")
-            print("║ The notepad is empty. Nothing to review yet.      ║")
-            print("╚══════════════════════════════════════════════════╝" + RESET)
+            print(RED + BLACK_BG + "+== NOTEPAD =======================================+")
+            print("| The notepad is empty. Nothing to review yet.      |")
+            print("+==================================================+" + RESET)
             return
 
         suspect_first = {get_first_name(s['name']) for s in suspects.values()}
@@ -512,30 +517,30 @@ def play_game():
                 is_sus = any(is_misleading(c) for c in source_ids)
                 clue_section.append((display_name, is_sus))
 
-        print(RED + BLACK_BG + "╔══ NOTEPAD ═══════════════════════════════════════╗")
+        print(RED + BLACK_BG + "+== NOTEPAD =======================================+")
         if clue_section:
-            print("║ CLUES:                                          ║")
+            print("| CLUES:                                          |")
             for display_name, is_sus in clue_section:
                 if is_sus:
-                    print(f"║  {GRAY}• {display_name} (suspicious){RESET}")
+                    print(f"|  {GRAY}• {display_name} (suspicious){RESET}")
                 else:
-                    print(f"║  • {display_name}")
-            print("║")
+                    print(f"|  • {display_name}")
+            print("|")
         else:
-            print("║ CLUES: none yet.                                ║")
-            print("║")
+            print("| CLUES: none yet.                                |")
+            print("|")
         if evidence_groups:
-            print("║ EVIDENCE:                                       ║")
+            print("| EVIDENCE:                                       |")
             for sus_key in sorted(evidence_groups.keys()):
                 entry = evidence_groups[sus_key]
-                print(f"║  {sus_key}:")
+                print(f"|  {sus_key}:")
                 if entry["implicates"]:
-                    print(f"║    Implicates: {', '.join(entry['implicates'])}")
+                    print(f"|    Implicates: {', '.join(entry['implicates'])}")
                 if entry["exonerates"]:
-                    print(f"║    Exonerates: {', '.join(entry['exonerates'])}")
+                    print(f"|    Exonerates: {', '.join(entry['exonerates'])}")
         else:
-            print("║ EVIDENCE: none yet.                             ║")
-        print("╚══════════════════════════════════════════════════╝" + RESET)
+            print("| EVIDENCE: none yet.                             |")
+        print("+==================================================+" + RESET)
 
     # ---------- Take ----------
     def take(item):
@@ -681,7 +686,7 @@ def play_game():
                         add_evidence("luka_alibi")
                         trust_change("janitor", 1)
                 elif sus == "cook":
-                    print("'I was prepping vegetables when the shit hit the fan. The stock bucket label is all time‑stamped. Please, take the label and check it out. Alice and I were chatting after she finished her call.'")
+                    print("'I was prepping vegetables when the shit hit the fan. The stock bucket label is all time-stamped. Please, take the label and check it out. Alice and I were chatting after she finished her call.'")
                     freezer_unlocked = True
                     print("She hands you the freezer key.")
                     if "adeline_timestamps" not in clues:
@@ -892,7 +897,7 @@ def play_game():
             return
 
         curse = random.choice(s["curses"]) if s["curses"] else ""
-        print(f"\n{RED}⚔ The air is electric. You and {get_first_name(s['name'])} circle the area like binary stars on a collision course. There may yet be another murder. At least it'll be easy to solve.{RESET}")
+        print(f"\n{RED}† The air is electric. You and {get_first_name(s['name'])} circle the area like binary stars on a collision course. There may yet be another murder. At least it'll be easy to solve.{RESET}")
         if sfx_queue: sfx_queue.put('fight')
         while player["hp"] > 0 and s["hp"] > 0:
             if cheat_god_mode:
@@ -939,6 +944,8 @@ def play_game():
             print(f"{get_first_name(s['name'])} strikes back. {edmg} damage. You see murder in their eyes.")
             if player["hp"] <= 0:
                 player["hp"] = 0
+                if death_art:
+                    print("##ART##" + death_art)
                 print("Darkness rolls over you. The void encompasses your vision bit by bit. Somewhere, a jukebox plays your funeral dirge, and no one realizes it. Game over, detective.")
                 if sfx_queue: sfx_queue.put('gameover')
                 sys.exit(0)
@@ -1111,6 +1118,8 @@ def play_game():
     def ending_escape():
         nonlocal game_over
         if sfx_queue: sfx_queue.put('gameover')
+        if escape_art:
+            print("##ART##" + escape_art)
         print("Adeline's eyes widen. 'You think it was me? No, no, no...' She bolts for the back door!")
         print("She escapes into the void before you can react. The case just got harder.")
         print(f"{RED}GAME OVER - ESCAPE ENDING{RESET}")
@@ -1121,6 +1130,8 @@ def play_game():
         nonlocal game_over
         if sfx_queue: sfx_queue.put('victory')
         k = suspects[RESERVED_KEY_THX1138]
+        if win_art:
+            print("##ART##" + win_art)
         print(f"\n{RED}Everything clicks into place. The whole crooked design.{RESET}")
         print(f"'{get_first_name(k['name'])}, in the office, with the revolver. Marsha Stone killed in cold blood. For ego? For fun? For the oldest reason there ever was: because you could.'")
         print(f"{get_first_name(k['name'])} deflates like a punctured air mattress under the crushing weight of the fat man known as consequences. 'Yes, you meddling {random.choice(k['curses'])}. Fine! I did it. And I'd do it again. I'd do it all again without a second god-damned thought.'")
@@ -1356,44 +1367,44 @@ def play_game():
     # ---------- Help Text ----------
     def help_text():
         print("""
-╔══════════════════════════════════════════════════╗
-║                 RED AFFAIR: CASE FILES           ║
-╠══════════════════════════════════════════════════╣
-║ A body cools in the back room. Time drips like   ║
-║ stale coffee. Your wits are your weapon.         ║
-║                                                  ║
-║ Movement:                                        ║
-║   GO <place>   (g) - move to a room (counter,    ║
-║                      dining, kitchen, office,    ║
-║                      bathroom, freezer)          ║
-║   LOOK         (l) - examine your surroundings   ║
-║                                                  ║
-║ Investigation:                                   ║
-║   SEARCH       (s) - find hidden clues           ║
-║   EXAMINE <obj>(e/x)- inspect an item or clue    ║
-║   TAKE <item>       - pick up an object          ║
-║   TALK <suspect>(t) - question a patron          ║
-║   THREATEN <suspect> (th) - apply pressure       ║
-║   THEORY <suspect> (v) - review what you know    ║
-║   NOTEPAD     (n) - review collected evidence    ║
-║     (also notes, notebook)                       ║
-║                                                  ║
-║ Action:                                          ║
-║   DETAIN <suspect> (d) - handcuff (3 pairs)      ║
-║   FIGHT <suspect> (f)  - resort to violence      ║
-║   ACCUSE <suspect> (a) - name the killer         ║
-║   TAMPER <item> for <suspect> - plant evidence    ║
-║   TAMPER <item>          - destroy evidence      ║
-║                                                  ║
-║ General:                                         ║
-║   INVENTORY    (i)  - check pockets and evidence ║
-║   COUNTENANCE  (c)  - use your political ability ║
-║   HELP         (h/?)- this list                 ║
-║   QUIT         (q)  - abandon the case           ║
-║                                                  ║
-║ Suspects: Aiden, Blake, Alice, Nyx,              ║
-║           Elliot, Adeline, Alexander              ║
-╚══════════════════════════════════════════════════╝""")
++==================================================+
+|                 RED AFFAIR: CASE FILES           |
++==================================================+
+| A body cools in the back room. Time drips like   |
+| stale coffee. Your wits are your weapon.         |
+|                                                  |
+| Movement:                                        |
+|   GO <place>   (g) - move to a room (counter,    |
+|                      dining, kitchen, office,    |
+|                      bathroom, freezer)          |
+|   LOOK         (l) - examine your surroundings   |
+|                                                  |
+| Investigation:                                   |
+|   SEARCH       (s) - find hidden clues           |
+|   EXAMINE <obj>(e/x)- inspect an item or clue    |
+|   TAKE <item>       - pick up an object          |
+|   TALK <suspect>(t) - question a patron          |
+|   THREATEN <suspect> (th) - apply pressure       |
+|   THEORY <suspect> (v) - review what you know    |
+|   NOTEPAD     (n) - review collected evidence    |
+|     (also notes, notebook)                       |
+|                                                  |
+| Action:                                          |
+|   DETAIN <suspect> (d) - handcuff (3 pairs)      |
+|   FIGHT <suspect> (f)  - resort to violence      |
+|   ACCUSE <suspect> (a) - name the killer         |
+|   TAMPER <item> for <suspect> - plant evidence    |
+|   TAMPER <item>          - destroy evidence      |
+|                                                  |
+| General:                                         |
+|   INVENTORY    (i)  - check pockets and evidence |
+|   COUNTENANCE  (c)  - use your political ability |
+|   HELP         (h/?)- this list                 |
+|   QUIT         (q)  - abandon the case           |
+|                                                  |
+| Suspects: Aiden, Blake, Alice, Nyx,              |
+|           Elliot, Adeline, Alexander              |
++==================================================+""")
 
     # ---------- Game Loop ----------
     clear_screen()

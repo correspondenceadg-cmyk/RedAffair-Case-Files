@@ -39,6 +39,27 @@ def asset_path(relative_path):
     return str(APP_DIR / relative_path)
 
 
+def _load_ascii(name):
+    path = asset_path(f'assets/ascii/{name}.txt')
+    try:
+        return Path(path).read_text()
+    except Exception:
+        return ""
+
+
+def _side_by_side(left, right):
+    left_lines = left.splitlines()
+    right_lines = right.splitlines()
+    height = max(len(left_lines), len(right_lines))
+    left_width = max((len(line) for line in left_lines), default=0)
+    out = []
+    for i in range(height):
+        l = left_lines[i] if i < len(left_lines) else ""
+        r = right_lines[i] if i < len(right_lines) else ""
+        out.append(l.ljust(left_width) + "  " + r)
+    return "\n".join(out)
+
+
 def log_path():
     try:
         from jnius import autoclass
@@ -93,8 +114,10 @@ except ImportError:
     CASE_SELECT_ENTRIES = {"classic": {"display_name": "Diner (Classic)"}}
 
 FONT_PATH = asset_path('fonts/veteran_typewriter.ttf')
+FONT_PATH_TYPEY = asset_path('fonts/typey_mctypeface.otf')
+FONT_PATH_ASCII = asset_path('fonts/komikaze_braille.ttf')
 FONT_PATH_DYSLEXIC = asset_path('fonts/OpenDyslexicAlta-Regular.otf')
-FONT_PATH_LOGO = asset_path('fonts/thirdman.ttf')
+FONT_PATH_LOGO = asset_path('fonts/typey_mctypeface.otf')
 
 DARK_THEME = {
     'fg': (1, 0, 0, 1),
@@ -548,6 +571,9 @@ class GameUI(BoxLayout):
         if self.game_thread and self.game_thread.is_alive():
             return
         app = App.get_running_app()
+        game.death_art = _load_ascii('death')
+        game.escape_art = _load_ascii('escape')
+        game.win_art = _side_by_side(_load_ascii('medal'), _load_ascii('win'))
         game.sfx_queue = app.sfx_manager.queue
         game.cheat_unlimited_cuffs = app.cheat_unlimited_cuffs
         game.cheat_god_mode = app.cheat_god_mode
@@ -586,6 +612,8 @@ class GameUI(BoxLayout):
 
     def add_output(self, text):
         clean = self.ansi_escape.sub('', text)
+        is_art = '##ART##' in clean
+        clean = clean.replace('##ART##', '')
         if '##CLEARSCREEN##' in clean:
             self.output_label.text = ''
             clean = clean.replace('##CLEARSCREEN##', '')
@@ -598,6 +626,13 @@ class GameUI(BoxLayout):
             return f"[color={hex_evidence}]{match.group(1)}[/color]"
         clean = self.evidence_tag_pattern.sub(replace_evidence_tag, clean)
         clean = clean.replace('[', '&bl;').replace(']', '&br;')
+        if is_art:
+            clean = f"[font=RA_Komikaze]{clean}[/font]"
+        else:
+            clean = "".join(
+                f"[font=RA_Typey]{ch}[/font]" if ch in "–—’•∞©…é†" else ch
+                for ch in clean
+            )
         max_lines = 1000
         self.output_label.text += clean
         lines = self.output_label.text.splitlines()
@@ -1595,6 +1630,13 @@ class RedAffairApp(App):
     siren_timer = None
 
     def build(self):
+        from kivy.core.text import LabelBase
+        if os.path.exists(FONT_PATH):
+            LabelBase.register(name='RA_Veteran', fn_regular=FONT_PATH)
+        if os.path.exists(FONT_PATH_TYPEY):
+            LabelBase.register(name='RA_Typey', fn_regular=FONT_PATH_TYPEY)
+        if os.path.exists(FONT_PATH_ASCII):
+            LabelBase.register(name='RA_Komikaze', fn_regular=FONT_PATH_ASCII)
         self.sfx_manager = SFXManager(self)
         self.root_widget = RootWidget()
         Clock.schedule_once(lambda dt: self.start_music(), 1)
