@@ -7,7 +7,7 @@ from kivy.uix.button import Button
 from kivy.graphics import Color, Rectangle
 
 
-FONT_PATH = str(Path(__file__).resolve().parents[2] / 'fonts' / 'thirdman.ttf')
+FONT_PATH = str(Path(__file__).resolve().parents[2] / 'fonts' / 'veteran_typewriter.ttf')
 
 
 def _font():

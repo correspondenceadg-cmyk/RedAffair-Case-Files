@@ -60,12 +60,12 @@ def play_game():
     print(f"The universe doesn't care. But you should, and here you are.{RESET}\n")
 
     LEANINGS = ["communist", "fascist", "liberal", "anarchist"]
-    print(f"{RED}{BLACK_BG}Before we begin – your, um- political leanings?")
+    print(f"{RED}{BLACK_BG}Before we begin - your, um- political leanings?")
     print("(It matters as much as anything matters in a pressurized tin can. Turns out? Quite a lot.)")
-    print("1. Communist – Strong and welcoming. The people united will never be defeated.")
-    print("2. Fascist – Order above all. Strength through unity. Terrifying.")
-    print("3. Liberal – The free market solves everything. Adorable.")
-    print("4. Anarchist – No gods, no masters, no parking tickets. Chaotic.")
+    print("1. Communist - Strong and welcoming. The people united will never be defeated.")
+    print("2. Fascist - Order above all. Strength through unity. Terrifying.")
+    print("3. Liberal - The free market solves everything. Adorable.")
+    print("4. Anarchist - No gods, no masters, no parking tickets. Chaotic.")
     while True:
         choice = input(f"Choose your delusion (1-4): {RESET}").strip()
         if choice.lower() == 'quit':
@@ -274,7 +274,7 @@ def play_game():
         loc = locations[current_location]
         desc = loc["desc"]
         if current_location == "dining" and revolver_found:
-            desc += "\nThe napkin dispenser is empty – you already liberated its secret."
+            desc += "\nThe napkin dispenser is empty - you already liberated its secret."
         if current_location == "office":
             if bullet_found_in_office:
                 desc += "\nA spent bullet casing glints under the desk."
@@ -288,7 +288,7 @@ def play_game():
             if s["exonerated"]:
                 desc += f"\n\n{get_first_name(s['name'])} is here, but they've been completely exonerated. Not worth your time."
             elif s["alive"] and not s["detained"] and not s["defeated"]:
-                desc += f"\n\n{get_first_name(s['name'])} is here. Trust: {trust[sus_key]}/3 – fragile as a soap bubble."
+                desc += f"\n\n{get_first_name(s['name'])} is here. Trust: {trust[sus_key]}/3 - fragile as a soap bubble."
                 desc += f"\nPolitical lean: {s['lean']}"
             elif s["detained"]:
                 desc += f"\n\n{get_first_name(s['name'])} is handcuffed, radiating silent fury."
@@ -319,7 +319,7 @@ def play_game():
         if current_location == "dining" and loc.get("hidden_revolver") and not revolver_found:
             revolver_found = True
             inventory.append("revolver")
-            print("In Plain View: cold metal made for someone with even colder blood; a revolver. It's definitely recently fired – the barrel still whispers gunpowder to anyone who will pay attention.")
+            print("In Plain View: cold metal made for someone with even colder blood; a revolver. It's definitely recently fired - the barrel still whispers gunpowder to anyone who will pay attention.")
             add_evidence("unknown_revolver")
             return
         if current_location == "office" and revolver_found and not bullet_found_in_office:
@@ -844,7 +844,7 @@ def play_game():
             return
         s = suspects[sus]
         if s["exonerated"]:
-            print("They've been cleared. You'd be arresting an innocent person – wait, you've done that before.")
+            print("They've been cleared. You'd be arresting an innocent person - wait, you've done that before.")
             return
         if not s["alive"] or s["defeated"] or s["detained"]:
             print("You've already detained this one. Another set of cuffs would be redundant, don't you think?")
@@ -1080,7 +1080,7 @@ def play_game():
         print(f"'Did you really think these standard restraints could hold me?' They smile. The predator turns prey, but it dawns on you they're damn good at being either.")
         print(f"'Entertaining, {player_name}. Truly. But I have a schedule to keep, and you have a new problem to explain.'")
         print("They're gone before you can move. The airlock cycles. Moments later the police drone arrives to an empty office and a restaurant full of fools. Too bad, detective. They'll definitely tell this story although you'd certainly wish they wouldn't.")
-        print(f"\n{RED}GAME OVER – SECRET ENDING{RESET}")
+        print(f"\n{RED}GAME OVER - SECRET ENDING{RESET}")
         game_over = True
         sys.exit(0)
 
@@ -1104,7 +1104,7 @@ def play_game():
                 item_name = "evidence"
         print(f"You plant the {item_name} and make your accusation. The frame holds. The police drone accepts your report without question.")
         print("A dirty cop ending. Justice is served cold, and you're the one holding the freezer door open.")
-        print(f"{RED}GAME OVER – CORRUPTION ENDING{RESET}")
+        print(f"{RED}GAME OVER - CORRUPTION ENDING{RESET}")
         game_over = True
         sys.exit(0)
 
@@ -1113,7 +1113,7 @@ def play_game():
         if sfx_queue: sfx_queue.put('gameover')
         print("Adeline's eyes widen. 'You think it was me? No, no, no...' She bolts for the back door!")
         print("She escapes into the void before you can react. The case just got harder.")
-        print(f"{RED}GAME OVER – ESCAPE ENDING{RESET}")
+        print(f"{RED}GAME OVER - ESCAPE ENDING{RESET}")
         game_over = True
         sys.exit(0)
 
@@ -1151,7 +1151,7 @@ def play_game():
         print("The conviction holds. For now.")
         print("\nWeeks later, the appeal goes through. The fabricated evidence is discovered. The conviction is vacated. You are stripped of your license, facing charges of evidence tampering.")
         print(f"But {get_first_name(k['name'])} is off the streets. The crooked design is broken, even if you broke yourself doing it.")
-        print(f"\n{RED}GAME OVER – TAINTED ENDING{RESET}")
+        print(f"\n{RED}GAME OVER - TAINTED ENDING{RESET}")
         game_over = True
         sys.exit(0)
 
@@ -1363,33 +1363,33 @@ def play_game():
 ║ stale coffee. Your wits are your weapon.         ║
 ║                                                  ║
 ║ Movement:                                        ║
-║   GO <place>   (g) – move to a room (counter,    ║
+║   GO <place>   (g) - move to a room (counter,    ║
 ║                      dining, kitchen, office,    ║
 ║                      bathroom, freezer)          ║
-║   LOOK         (l) – examine your surroundings   ║
+║   LOOK         (l) - examine your surroundings   ║
 ║                                                  ║
 ║ Investigation:                                   ║
-║   SEARCH       (s) – find hidden clues           ║
-║   EXAMINE <obj>(e/x)– inspect an item or clue    ║
-║   TAKE <item>       – pick up an object          ║
-║   TALK <suspect>(t) – question a patron          ║
-║   THREATEN <suspect> (th) – apply pressure       ║
-║   THEORY <suspect> (v) – review what you know    ║
-║   NOTEPAD     (n) – review collected evidence    ║
+║   SEARCH       (s) - find hidden clues           ║
+║   EXAMINE <obj>(e/x)- inspect an item or clue    ║
+║   TAKE <item>       - pick up an object          ║
+║   TALK <suspect>(t) - question a patron          ║
+║   THREATEN <suspect> (th) - apply pressure       ║
+║   THEORY <suspect> (v) - review what you know    ║
+║   NOTEPAD     (n) - review collected evidence    ║
 ║     (also notes, notebook)                       ║
 ║                                                  ║
 ║ Action:                                          ║
-║   DETAIN <suspect> (d) – handcuff (3 pairs)      ║
-║   FIGHT <suspect> (f)  – resort to violence      ║
-║   ACCUSE <suspect> (a) – name the killer         ║
-║   TAMPER <item> for <suspect> – plant evidence    ║
-║   TAMPER <item>          – destroy evidence      ║
+║   DETAIN <suspect> (d) - handcuff (3 pairs)      ║
+║   FIGHT <suspect> (f)  - resort to violence      ║
+║   ACCUSE <suspect> (a) - name the killer         ║
+║   TAMPER <item> for <suspect> - plant evidence    ║
+║   TAMPER <item>          - destroy evidence      ║
 ║                                                  ║
 ║ General:                                         ║
-║   INVENTORY    (i)  – check pockets and evidence ║
-║   COUNTENANCE  (c)  – use your political ability ║
-║   HELP         (h/?)– this list                 ║
-║   QUIT         (q)  – abandon the case           ║
+║   INVENTORY    (i)  - check pockets and evidence ║
+║   COUNTENANCE  (c)  - use your political ability ║
+║   HELP         (h/?)- this list                 ║
+║   QUIT         (q)  - abandon the case           ║
 ║                                                  ║
 ║ Suspects: Aiden, Blake, Alice, Nyx,              ║
 ║           Elliot, Adeline, Alexander              ║

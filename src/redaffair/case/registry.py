@@ -1,7 +1,7 @@
 CASE_SELECT_ENTRIES = {
     "classic": {
         "case_id": "classic",
-        "display_name": "The Red Affair",
+        "display_name": "Diner (Classic)",
         "module": "redaffair.case.classic",
         "seed": 0,
         "location_set": "spaceship",

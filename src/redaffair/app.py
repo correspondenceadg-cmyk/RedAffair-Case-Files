@@ -90,9 +90,9 @@ except Exception:
 try:
     from .case.registry import CASE_SELECT_ENTRIES
 except ImportError:
-    CASE_SELECT_ENTRIES = {"classic": {"display_name": "The Red Affair"}}
+    CASE_SELECT_ENTRIES = {"classic": {"display_name": "Diner (Classic)"}}
 
-FONT_PATH = asset_path('fonts/thirdman.ttf')
+FONT_PATH = asset_path('fonts/veteran_typewriter.ttf')
 FONT_PATH_DYSLEXIC = asset_path('fonts/OpenDyslexicAlta-Regular.otf')
 FONT_PATH_LOGO = asset_path('fonts/thirdman.ttf')
 
@@ -614,7 +614,7 @@ class GameUI(BoxLayout):
         self.back_button.opacity = 1
         self.back_button.disabled = False
 
-    def _go_back(self, instance):
+    def _go_back(self, instance=None):
         self.back_callback()
 
 class CaseSelectScreen(Screen):
