@@ -20,6 +20,7 @@ from kivy.uix.scrollview import ScrollView
 from kivy.uix.button import Button
 from kivy.uix.togglebutton import ToggleButton
 from kivy.uix.slider import Slider
+from kivy.uix.spinner import Spinner
 from kivy.uix.image import Image
 from kivy.uix.scatter import Scatter
 from kivy.uix.widget import Widget
@@ -116,8 +117,27 @@ except ImportError:
 FONT_PATH = asset_path('fonts/veteran_typewriter.ttf')
 FONT_PATH_TYPEY = asset_path('fonts/typey_mctypeface.otf')
 FONT_PATH_ASCII = asset_path('fonts/komikaze_braille.ttf')
+
+PREVIEW_FONTS = [
+    ('Thirdman', FONT_PATH_LOGO),
+    ('Veteran Typewriter', FONT_PATH),
+    ('Typey McTypeface', FONT_PATH_TYPEY),
+    ('Komikaze Braille', FONT_PATH_ASCII),
+    ('Catgirl System', asset_path('fonts/catgirl_system.ttf')),
+    ('Eureka', asset_path('fonts/eureka.ttf')),
+    ('Wonderia', asset_path('fonts/wonderia.otf')),
+    ('Nemo', asset_path('fonts/nemo.ttf')),
+    ('Mozugushi', asset_path('fonts/mozugushi.ttf')),
+    ('Love Light', asset_path('fonts/love_light_regular.ttf')),
+    ('Leave No Fingerprints', asset_path('fonts/leave_no_fingerprints.ttf')),
+    ('My Scars OT', asset_path('fonts/myscars_ot.otf')),
+    ('My Bleeding Scars OT', asset_path('fonts/mybleedingscars_ot.otf')),
+    ('Powder FS', asset_path('fonts/powderfs.ttf')),
+]
+
+FONT_PREVIEW_SAMPLE = "Aa Bb Cc 0123\n[] + > _ / - : . , ? !\n– — ’ • ∞ © … é †\nABCDEFGHIJKLMNOPQRSTUVWXYZ\nabcdefghijklmnopqrstuvwxyz"
 FONT_PATH_DYSLEXIC = asset_path('fonts/OpenDyslexicAlta-Regular.otf')
-FONT_PATH_LOGO = asset_path('fonts/typey_mctypeface.otf')
+FONT_PATH_LOGO = asset_path('fonts/thirdman.ttf')
 
 DARK_THEME = {
     'fg': (1, 0, 0, 1),
@@ -1430,6 +1450,14 @@ class CheatsScreen(Screen):
         self.countenance_toggle.bind(on_press=self.toggle_countenance)
         layout.add_widget(self.countenance_toggle)
 
+        btn_font_preview = Button(text='Font Preview', font_size='24sp', size_hint=(1, None), height=100)
+        btn_font_preview.bind(on_press=self.open_font_preview)
+        layout.add_widget(btn_font_preview)
+
+        btn_production_card = Button(text='Production Card', font_size='24sp', size_hint=(1, None), height=100)
+        btn_production_card.bind(on_press=self.open_production_card)
+        layout.add_widget(btn_production_card)
+
         back_btn = Button(text='Back', font_size='24sp', size_hint=(1, None), height=100)
         back_btn.bind(on_press=self.go_back)
         layout.add_widget(back_btn)
@@ -1463,6 +1491,12 @@ class CheatsScreen(Screen):
         app = App.get_running_app()
         app.cheat_infinite_countenance = instance.state == 'down'
         instance.text = f'Infinite Countenance: {"ON" if app.cheat_infinite_countenance else "OFF"}'
+
+    def open_font_preview(self, instance):
+        self.manager.current = 'fontpreview'
+
+    def open_production_card(self, instance):
+        self.manager.current = 'productioncard'
 
     def go_back(self, instance):
         self.manager.current = 'menu'
@@ -1564,6 +1598,93 @@ class SoundTestScreen(Screen):
         self.stop_sound(None)
         self.manager.current = 'settings'
 
+
+class FontPreviewScreen(Screen):
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+        layout = BoxLayout(orientation='vertical', padding=20, spacing=12)
+        with self.canvas.before:
+            Color(0, 0, 0, 1)
+            self.bg_rect = Rectangle(size=self.size, pos=self.pos)
+        self.bind(size=self._update_bg, pos=self._update_bg)
+
+        title = Label(text='FONT PREVIEW', font_name=FONT_PATH_LOGO, font_size='26sp',
+                      color=(1, 0, 0, 1), size_hint_y=None, height=60)
+        layout.add_widget(title)
+
+        self.selector = Spinner(text='Select Font', values=[label for label, _ in PREVIEW_FONTS],
+                                size_hint_y=None, height=60)
+        self.selector.bind(text=self._on_font)
+        layout.add_widget(self.selector)
+
+        self.size_slider = Slider(min=8, max=72, value=24, size_hint_y=None, height=60)
+        self.size_slider.bind(value=self._on_size)
+        layout.add_widget(self.size_slider)
+
+        self.size_label = Label(text='24sp', font_size='16sp', color=(1, 1, 1, 1),
+                                size_hint_y=None, height=30)
+        layout.add_widget(self.size_label)
+
+        self.sample = Label(text=FONT_PREVIEW_SAMPLE, font_name='Roboto', font_size='24sp',
+                            color=(0.95, 0.93, 0.86, 1), halign='left', valign='top',
+                            size_hint_y=None, height=400)
+        self.sample.bind(size=lambda inst, size: setattr(inst, 'text_size', (size[0], None)))
+        layout.add_widget(self.sample)
+
+        back = Button(text='Back', font_size='24sp', background_color=(0.2, 0, 0, 1),
+                      color=(1, 1, 1, 1), size_hint=(1, None), height=100)
+        back.bind(on_press=self.go_back)
+        layout.add_widget(back)
+
+        self.add_widget(layout)
+
+    def _update_bg(self, instance, value):
+        self.bg_rect.size = instance.size
+        self.bg_rect.pos = instance.pos
+
+    def _on_font(self, spinner, text):
+        for label, path in PREVIEW_FONTS:
+            if label == text:
+                self.sample.font_name = path if os.path.exists(path) else 'Roboto'
+                return
+
+    def _on_size(self, slider, value):
+        self.sample.font_size = f'{int(value)}sp'
+        self.size_label.text = f'{int(value)}sp'
+
+    def go_back(self, instance):
+        self.manager.current = 'cheats'
+
+
+class ProductionCardScreen(Screen):
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+        layout = BoxLayout(orientation='vertical', padding=40, spacing=20)
+        with self.canvas.before:
+            Color(0, 0, 0, 1)
+            self.bg_rect = Rectangle(size=self.size, pos=self.pos)
+        self.bind(size=self._update_bg, pos=self._update_bg)
+
+        catgirl = asset_path('fonts/catgirl_system.ttf')
+        glyph = Label(text='n', font_name=catgirl if os.path.exists(catgirl) else 'Roboto',
+                      font_size='96sp', color=(1, 0, 0, 1), size_hint=(1, 1))
+        layout.add_widget(glyph)
+
+        back = Button(text='Back', font_size='24sp', background_color=(0.2, 0, 0, 1),
+                      color=(1, 1, 1, 1), size_hint=(1, None), height=100)
+        back.bind(on_press=self.go_back)
+        layout.add_widget(back)
+
+        self.add_widget(layout)
+
+    def _update_bg(self, instance, value):
+        self.bg_rect.size = instance.size
+        self.bg_rect.pos = instance.pos
+
+    def go_back(self, instance):
+        self.manager.current = 'cheats'
+
+
 class RootWidget(FloatLayout):
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
@@ -1578,6 +1699,8 @@ class RootWidget(FloatLayout):
         self.sm.add_widget(PaletteScreen(name='palette'))
         self.sm.add_widget(CheatsScreen(name='cheats'))
         self.sm.add_widget(SoundTestScreen(name='soundtest'))
+        self.sm.add_widget(FontPreviewScreen(name='fontpreview'))
+        self.sm.add_widget(ProductionCardScreen(name='productioncard'))
         if WorkshopScreen:
             self.sm.add_widget(WorkshopScreen(name='workshop'))
         if FlavorEditorScreen:
