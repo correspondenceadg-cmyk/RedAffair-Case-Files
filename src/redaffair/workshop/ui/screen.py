@@ -1,5 +1,7 @@
 from pathlib import Path
+import json
 
+from kivy.app import App
 from kivy.uix.screenmanager import Screen
 from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.label import Label
@@ -7,8 +9,10 @@ from kivy.uix.button import Button
 from kivy.uix.textinput import TextInput
 from kivy.uix.scrollview import ScrollView
 from kivy.uix.spinner import Spinner
+from kivy.clock import Clock
+from kivy.uix.togglebutton import ToggleButton
 from kivy.graphics import Color, Rectangle
-from ...case import load_case, InvestigationItem, SpecialEvent, DialogueNode, Victim
+from ...case import load_case, InvestigationItem, SpecialEvent, DialogueNode, Victim, Case, Suspect
 from ..verifier import verify_gates, validate_import
 
 
@@ -35,7 +39,9 @@ class WorkshopScreen(Screen):
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
         self._font = _font()
-        self.case = load_case('classic')
+        self.case = self._load_or_create_case()
+        self.auto_save_enabled = True
+        self.auto_save_timer = Clock.schedule_interval(self._auto_save, 120)
 
         root = BoxLayout(orientation='horizontal')
         with root.canvas.before:
@@ -68,6 +74,16 @@ class WorkshopScreen(Screen):
         back.bind(on_press=self._go_menu)
         rail.add_widget(back)
 
+        self.auto_toggle = ToggleButton(text='AUTO: ON', state='down', font_name=self._font, font_size='14sp',
+                                        background_color=(0.1, 0.1, 0.1, 1), color=(0.95, 0.93, 0.86, 1),
+                                        size_hint_y=None, height=48)
+        self.auto_toggle.bind(on_press=self._toggle_auto)
+        rail.add_widget(self.auto_toggle)
+
+        self.rail_status_label = Label(text='', font_name=self._font, font_size='11sp',
+                                       color=(0.6, 0.6, 0.6, 1), size_hint_y=None, height=36)
+        rail.add_widget(self.rail_status_label)
+
         self.content = BoxLayout(orientation='vertical', padding=[24, 18], spacing=10)
         root.add_widget(rail)
         root.add_widget(self.content)
@@ -84,10 +100,14 @@ class WorkshopScreen(Screen):
         self.rail_bg.pos = instance.pos
 
     def _show_section(self, key):
+        if getattr(self, 'auto_save_enabled', False):
+            self._save_draft()
         self.content.clear_widgets()
         self.content.add_widget(self._build_panel(key))
 
     def _build_panel(self, key):
+        if key == 'home':
+            return HomePanel(case=self.case)
         if key == 'cast':
             return CastEditorPanel(case=self.case)
         if key == 'evidence':
@@ -102,11 +122,44 @@ class WorkshopScreen(Screen):
             return MetaEditorPanel(case=self.case)
         if key == 'import':
             return ImportPanel(case=self.case)
+        if key == 'notepad':
+            return NotepadPanel(case=self.case)
         label = Label(text=f'SECTION: {key.upper()}\n\nSKELETON',
                       font_name=self._font, font_size='20sp',
                       color=(1, 0, 0, 1), halign='center', valign='middle')
         label.bind(size=lambda inst, size: setattr(inst, 'text_size', (size[0], None)))
         return label
+
+
+
+    def _load_or_create_case(self):
+        app = App.get_running_app()
+        path = Path(app.user_data_dir) / 'drafts' / 'workshop_draft.json'
+        if path.exists():
+            try:
+                return Case.from_dict(json.loads(path.read_text()))
+            except Exception:
+                pass
+        return load_case('classic')
+
+    def _save_draft(self):
+        app = App.get_running_app()
+        draft_dir = Path(app.user_data_dir) / 'drafts'
+        draft_dir.mkdir(parents=True, exist_ok=True)
+        path = draft_dir / 'workshop_draft.json'
+        try:
+            path.write_text(json.dumps(self.case.to_dict(), indent=2))
+            self.rail_status_label.text = f'Saved {path}'
+        except Exception as e:
+            self.rail_status_label.text = f'Save failed: {e}'
+
+    def _auto_save(self, dt):
+        if self.auto_save_enabled:
+            self._save_draft()
+
+    def _toggle_auto(self, instance):
+        self.auto_save_enabled = self.auto_toggle.state == 'down'
+        self.auto_toggle.text = 'AUTO: ON' if self.auto_save_enabled else 'AUTO: OFF'
 
     def _go_menu(self, instance):
         self.manager.current = 'menu'
@@ -151,6 +204,10 @@ class CastEditorPanel(BoxLayout):
         save_btn = Button(text='SAVE CAST MEMBER', font_name=_font(), font_size='16sp', background_color=(0.2, 0, 0, 1), color=(1, 1, 1, 1), size_hint_y=None, height=56)
         save_btn.bind(on_press=self._save)
         right.add_widget(save_btn)
+
+        delete_btn = Button(text='DELETE CAST', font_name=_font(), font_size='16sp', background_color=(0.2, 0, 0, 1), color=(1, 0, 0, 1), size_hint_y=None, height=56)
+        delete_btn.bind(on_press=self._delete_cast)
+        right.add_widget(delete_btn)
 
         self.add_widget(left)
         self.add_widget(right)
@@ -262,6 +319,10 @@ class EvidenceEditorPanel(BoxLayout):
         save_btn = Button(text='SAVE EVIDENCE', font_name=_font(), font_size='16sp', background_color=(0.2, 0, 0, 1), color=(1, 1, 1, 1), size_hint_y=None, height=56)
         save_btn.bind(on_press=self._save)
         right.add_widget(save_btn)
+
+        delete_btn = Button(text='DELETE EVIDENCE', font_name=_font(), font_size='16sp', background_color=(0.2, 0, 0, 1), color=(1, 0, 0, 1), size_hint_y=None, height=56)
+        delete_btn.bind(on_press=self._delete_item)
+        right.add_widget(delete_btn)
 
         self.add_widget(left)
         self.add_widget(right)
@@ -389,7 +450,7 @@ class EventsEditorPanel(BoxLayout):
         self.id_label = Label(text='-', font_name=_font(), font_size='14sp', color=(0.8, 0.8, 0.8, 1), size_hint_y=None, height=24)
         self.type_spinner = Spinner(text='BLACKOUT', values=self.EVENT_TYPES, font_name=_font(), font_size='16sp', size_hint_y=None, height=48)
         self.mode_spinner = Spinner(text='free', values=['free', 'scripted'], font_name=_font(), font_size='16sp', size_hint_y=None, height=48)
-        self.trigger_input = TextInput(font_name=_font(), font_size='16sp', multiline=False, size_hint_y=None, height=48)
+        self.trigger_spinner = Spinner(text='ROOM_ENTRY', values=['ROOM_ENTRY', 'EVIDENCE_FOUND', 'MINUTE', 'ACCUSATION', 'MANUAL'], font_name=_font(), font_size='16sp', size_hint_y=None, height=48)
         self.prose_input = TextInput(font_name=_font(), font_size='16sp', multiline=True, size_hint_y=None, height=160)
 
         right.add_widget(Label(text='EVENT ID', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
@@ -399,13 +460,17 @@ class EventsEditorPanel(BoxLayout):
         right.add_widget(Label(text='TRIGGER MODE', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
         right.add_widget(self.mode_spinner)
         right.add_widget(Label(text='TRIGGER', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
-        right.add_widget(self.trigger_input)
+        right.add_widget(self.trigger_spinner)
         right.add_widget(Label(text='PROSE', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
         right.add_widget(self.prose_input)
 
         save_btn = Button(text='SAVE EVENT', font_name=_font(), font_size='16sp', background_color=(0.2, 0, 0, 1), color=(1, 1, 1, 1), size_hint_y=None, height=56)
         save_btn.bind(on_press=self._save)
         right.add_widget(save_btn)
+
+        delete_btn = Button(text='DELETE EVENT', font_name=_font(), font_size='16sp', background_color=(0.2, 0, 0, 1), color=(1, 0, 0, 1), size_hint_y=None, height=56)
+        delete_btn.bind(on_press=self._delete_event)
+        right.add_widget(delete_btn)
 
         self.add_widget(left)
         self.add_widget(right)
@@ -434,7 +499,7 @@ class EventsEditorPanel(BoxLayout):
         self.id_label.text = event.event_id
         self.type_spinner.text = event.event_type
         self.mode_spinner.text = event.trigger_mode
-        self.trigger_input.text = event.trigger
+        self.trigger_spinner.text = event.trigger if event.trigger else 'ROOM_ENTRY'
         self.prose_input.text = event.prose
 
     def _save(self, instance):
@@ -443,7 +508,7 @@ class EventsEditorPanel(BoxLayout):
             return
         event.event_type = self.type_spinner.text
         event.trigger_mode = self.mode_spinner.text
-        event.trigger = self.trigger_input.text.strip()
+        event.trigger = self.trigger_spinner.text
         event.prose = self.prose_input.text.strip()
         self._refresh_list()
 
@@ -505,6 +570,10 @@ class DialogueEditorPanel(BoxLayout):
         save_btn.bind(on_press=self._save)
         right.add_widget(save_btn)
 
+        delete_btn = Button(text='DELETE NODE', font_name=_font(), font_size='16sp', background_color=(0.2, 0, 0, 1), color=(1, 0, 0, 1), size_hint_y=None, height=56)
+        delete_btn.bind(on_press=self._delete_node)
+        right.add_widget(delete_btn)
+
         self.add_widget(left)
         self.add_widget(right)
 
@@ -560,13 +629,19 @@ class MetaEditorPanel(BoxLayout):
         super().__init__(orientation='vertical', spacing=8, padding=[10, 0, 0, 0], **kwargs)
         self.case = case
 
+        self.case_id_input = TextInput(font_name=_font(), font_size='16sp', multiline=False, size_hint_y=None, height=56)
         self.title_input = TextInput(font_name=_font(), font_size='16sp', multiline=False, size_hint_y=None, height=56)
+        self.location_set_input = TextInput(font_name=_font(), font_size='16sp', multiline=False, size_hint_y=None, height=56)
         self.required_input = TextInput(font_name=_font(), font_size='16sp', multiline=False, size_hint_y=None, height=56)
         self.victim_name_input = TextInput(font_name=_font(), font_size='16sp', multiline=False, size_hint_y=None, height=56)
         self.victim_desc_input = TextInput(font_name=_font(), font_size='16sp', multiline=True, size_hint_y=None, height=160)
 
+        self.add_widget(Label(text='CASE ID', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        self.add_widget(self.case_id_input)
         self.add_widget(Label(text='TITLE', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
         self.add_widget(self.title_input)
+        self.add_widget(Label(text='AREA / LOCATION SET', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        self.add_widget(self.location_set_input)
         self.add_widget(Label(text='REQUIRED INCRIMINATING', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
         self.add_widget(self.required_input)
         self.add_widget(Label(text='VICTIM NAME', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
@@ -581,7 +656,9 @@ class MetaEditorPanel(BoxLayout):
         self._load()
 
     def _load(self):
+        self.case_id_input.text = self.case.case_id or ""
         self.title_input.text = self.case.title or ""
+        self.location_set_input.text = self.case.location_set or ""
         self.required_input.text = str(self.case.required_incriminating)
         if self.case.victim:
             self.victim_name_input.text = self.case.victim.name or ""
@@ -591,7 +668,9 @@ class MetaEditorPanel(BoxLayout):
             self.victim_desc_input.text = ""
 
     def _save(self, instance):
+        self.case.case_id = self.case_id_input.text.strip()
         self.case.title = self.title_input.text.strip()
+        self.case.location_set = self.location_set_input.text.strip()
         try:
             self.case.required_incriminating = int(self.required_input.text.strip())
         except Exception:
@@ -634,6 +713,89 @@ class ImportPanel(BoxLayout):
         ok, msg = validate_import(raw)
         self.result_label.text = ('[OK] ' if ok else '[X] ') + msg
         self.result_label.color = (0.8, 0.8, 0.8, 1) if ok else (1, 0, 0, 1)
+
+
+
+
+class HomePanel(BoxLayout):
+    def __init__(self, case, **kwargs):
+        super().__init__(orientation='vertical', spacing=10, padding=[10, 0, 0, 0], **kwargs)
+        self.case = case
+        info = (
+            f"TITLE: {case.title}\n\n"
+            f"CAST: {len(case.suspects)}/{case.cast_limit}\n"
+            f"EVIDENCE/CLUES: {len(case.items)}\n"
+            f"DIALOGUE NODES: {len(case.dialogue_nodes)}\n"
+            f"EVENTS: {len(case.special_events)}/{case.event_limit}"
+        )
+        label = Label(text=info, font_name=_font(), font_size='18sp', color=(0.95, 0.93, 0.86, 1),
+                      halign='left', valign='top')
+        label.bind(size=lambda inst, size: setattr(inst, 'text_size', (size[0], None)))
+        self.add_widget(label)
+
+        self.verify_label = Label(text='', font_name=_font(), font_size='14sp', color=(1, 0.8, 0, 1), size_hint_y=None, height=30)
+        self.add_widget(self.verify_label)
+        self._update_verify()
+
+        self.status_label = Label(text='', font_name=_font(), font_size='13sp', color=(0.7, 0.7, 0.7, 1), size_hint_y=None, height=30)
+        self.add_widget(self.status_label)
+
+        save_btn = Button(text='SAVE DRAFT', font_name=_font(), font_size='16sp', background_color=(0.2, 0, 0, 1), color=(1, 1, 1, 1), size_hint_y=None, height=56)
+        save_btn.bind(on_press=self._save_draft)
+        self.add_widget(save_btn)
+
+    def _update_verify(self):
+        gates = verify_gates(self.case)
+        passed = sum(1 for g in gates if g['ok'])
+        self.verify_label.text = f'VERIFY: {passed}/{len(gates)} GATES OK'
+
+    def _save_draft(self, instance):
+        app = App.get_running_app()
+        draft_dir = Path(app.user_data_dir) / 'drafts'
+        draft_dir.mkdir(parents=True, exist_ok=True)
+        path = draft_dir / 'workshop_draft.json'
+        try:
+            path.write_text(json.dumps(self.case.to_dict(), indent=2))
+            self.status_label.text = f'Saved {path}'
+        except Exception as e:
+            self.status_label.text = f'Save failed: {e}'
+
+
+class NotepadPanel(BoxLayout):
+    def __init__(self, case, **kwargs):
+        super().__init__(orientation='vertical', spacing=8, padding=[10, 0, 0, 0], **kwargs)
+        self.case = case
+
+        box = BoxLayout(orientation='vertical', spacing=6, size_hint_y=None)
+        box.bind(minimum_height=box.setter('height'))
+        scroll = ScrollView(size_hint=(1, 1))
+        scroll.add_widget(box)
+        self.add_widget(scroll)
+
+        box.add_widget(Label(text='CLUES', font_name=_font(), font_size='16sp', color=(1, 0, 0, 1), size_hint_y=None, height=30))
+        clue_count = 0
+        for item in case.items.values():
+            if item.item_type == 'clue':
+                box.add_widget(Label(text=f"- {item.display_name}", font_name=_font(), font_size='14sp', color=(0.95, 0.93, 0.86, 1), size_hint_y=None, height=28))
+                clue_count += 1
+        if clue_count == 0:
+            box.add_widget(Label(text='No clues.', font_name=_font(), font_size='14sp', color=(0.5, 0.5, 0.5, 1), size_hint_y=None, height=28))
+
+        box.add_widget(Label(text='EVIDENCE', font_name=_font(), font_size='16sp', color=(1, 0, 0, 1), size_hint_y=None, height=30))
+        for suspect in case.suspects.values():
+            box.add_widget(Label(text=suspect.name, font_name=_font(), font_size='15sp', color=(1, 0, 0, 1), size_hint_y=None, height=28))
+            ev_count = 0
+            for item in case.items.values():
+                if item.item_type != 'evidence':
+                    continue
+                if suspect.name in item.implicates:
+                    box.add_widget(Label(text=f"  - {item.display_name} [IMPLICATES]", font_name=_font(), font_size='14sp', color=(0.95, 0.93, 0.86, 1), size_hint_y=None, height=28))
+                    ev_count += 1
+                elif suspect.name in item.exonerates:
+                    box.add_widget(Label(text=f"  - {item.display_name} [EXONERATES]", font_name=_font(), font_size='14sp', color=(0.95, 0.93, 0.86, 1), size_hint_y=None, height=28))
+                    ev_count += 1
+            if ev_count == 0:
+                box.add_widget(Label(text='  (no evidence)', font_name=_font(), font_size='14sp', color=(0.5, 0.5, 0.5, 1), size_hint_y=None, height=28))
 
 
 
