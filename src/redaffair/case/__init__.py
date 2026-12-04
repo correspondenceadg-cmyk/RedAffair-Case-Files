@@ -16,6 +16,9 @@ class Suspect:
     guilty: bool = False
     lean: str = ""
     characteristics: List[str] = field(default_factory=list)
+    traits: List[str] = field(default_factory=list)
+    role: str = ""
+    age: int = 0
     curses: List[str] = field(default_factory=list)
     exonerated: bool = False
     walk_on: bool = False
