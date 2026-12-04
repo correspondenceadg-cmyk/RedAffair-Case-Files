@@ -12,7 +12,7 @@ from kivy.uix.spinner import Spinner
 from kivy.clock import Clock
 from kivy.uix.togglebutton import ToggleButton
 from kivy.graphics import Color, Rectangle
-from ...case import load_case, InvestigationItem, SpecialEvent, DialogueNode, Victim, Case, Suspect
+from ...case import load_case, InvestigationItem, SpecialEvent, DialogueNode, Victim, Case, Suspect, CoercionRule
 from ..verifier import verify_gates, validate_import
 
 
@@ -28,6 +28,7 @@ class WorkshopScreen(Screen):
         ('home', 'HOME'),
         ('cast', 'CAST'),
         ('evidence', 'EVIDENCE'),
+        ('coercion', 'COERCION'),
         ('dialogue', 'DIALOGUE'),
         ('events', 'EVENTS'),
         ('meta', 'META'),
@@ -112,6 +113,8 @@ class WorkshopScreen(Screen):
             return CastEditorPanel(case=self.case)
         if key == 'evidence':
             return EvidenceEditorPanel(case=self.case)
+        if key == 'coercion':
+            return CoercionEditorPanel(case=self.case)
         if key == 'verify':
             return VerifyPanel(case=self.case)
         if key == 'events':
@@ -797,6 +800,106 @@ class NotepadPanel(BoxLayout):
                     ev_count += 1
             if ev_count == 0:
                 box.add_widget(Label(text='  (no evidence)', font_name=_font(), font_size='14sp', color=(0.5, 0.5, 0.5, 1), size_hint_y=None, height=28))
+
+
+
+
+class CoercionEditorPanel(BoxLayout):
+    TRIGGERS = ['FIGHT', 'INTIMIDATE', 'BRIBE', 'PERSUADE', 'DECEIVE']
+
+    def __init__(self, case, **kwargs):
+        super().__init__(orientation='horizontal', spacing=8, **kwargs)
+        self.case = case
+        self.selected_idx = 0 if case.coercion_rules else None
+
+        left = BoxLayout(orientation='vertical', size_hint_x=0.34, spacing=6)
+        header = BoxLayout(orientation='horizontal', size_hint_y=None, height=48)
+        header.add_widget(Label(text='COERCION', font_name=_font(), font_size='18sp', color=(1, 0, 0, 1)))
+        add_btn = Button(text='[+]', font_name=_font(), font_size='16sp', size_hint_x=None, width=60,
+                         background_color=(0.2, 0, 0, 1), color=(1, 1, 1, 1))
+        add_btn.bind(on_press=self._add_rule)
+        header.add_widget(add_btn)
+        left.add_widget(header)
+
+        self.list_box = BoxLayout(orientation='vertical', spacing=2, size_hint_y=None)
+        self.list_box.bind(minimum_height=self.list_box.setter('height'))
+        scroll = ScrollView(size_hint=(1, 1))
+        scroll.add_widget(self.list_box)
+        left.add_widget(scroll)
+
+        right = BoxLayout(orientation='vertical', spacing=6, padding=[10, 0, 0, 0])
+        self.suspect_spinner = Spinner(text='', values=[k for k in case.suspects], font_name=_font(), font_size='16sp', size_hint_y=None, height=48)
+        self.trigger_spinner = Spinner(text='FIGHT', values=self.TRIGGERS, font_name=_font(), font_size='16sp', size_hint_y=None, height=48)
+        self.effect_input = TextInput(font_name=_font(), font_size='16sp', multiline=False, size_hint_y=None, height=48)
+
+        right.add_widget(Label(text='SUSPECT', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        right.add_widget(self.suspect_spinner)
+        right.add_widget(Label(text='TRIGGER', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        right.add_widget(self.trigger_spinner)
+        right.add_widget(Label(text='EFFECT', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        right.add_widget(self.effect_input)
+
+        save_btn = Button(text='SAVE RULE', font_name=_font(), font_size='16sp', background_color=(0.2, 0, 0, 1), color=(1, 1, 1, 1), size_hint_y=None, height=56)
+        save_btn.bind(on_press=self._save)
+        right.add_widget(save_btn)
+
+        delete_btn = Button(text='DELETE RULE', font_name=_font(), font_size='16sp', background_color=(0.2, 0, 0, 1), color=(1, 0, 0, 1), size_hint_y=None, height=56)
+        delete_btn.bind(on_press=self._delete_rule)
+        right.add_widget(delete_btn)
+
+        self.add_widget(left)
+        self.add_widget(right)
+        self._refresh_list()
+        self._load_selected()
+
+    def _refresh_list(self):
+        self.list_box.clear_widgets()
+        for i, rule in enumerate(self.case.coercion_rules):
+            btn = Button(text=f"{rule.suspect_key} | {rule.trigger}", font_name=_font(), font_size='15sp',
+                         background_color=(0.1, 0.1, 0.1, 1), color=(0.95, 0.93, 0.86, 1), size_hint_y=None, height=48)
+            btn.bind(on_press=lambda inst, idx=i: self._select(idx))
+            self.list_box.add_widget(btn)
+
+    def _select(self, idx):
+        self.selected_idx = idx
+        self._load_selected()
+        self._refresh_list()
+
+    def _load_selected(self):
+        if self.selected_idx is None or self.selected_idx >= len(self.case.coercion_rules):
+            return
+        rule = self.case.coercion_rules[self.selected_idx]
+        if rule.suspect_key in self.suspect_spinner.values:
+            self.suspect_spinner.text = rule.suspect_key
+        if rule.trigger in self.trigger_spinner.values:
+            self.trigger_spinner.text = rule.trigger
+        self.effect_input.text = rule.effect
+
+    def _save(self, instance):
+        if self.selected_idx is None or self.selected_idx >= len(self.case.coercion_rules):
+            return
+        rule = self.case.coercion_rules[self.selected_idx]
+        rule.suspect_key = self.suspect_spinner.text
+        rule.trigger = self.trigger_spinner.text
+        rule.effect = self.effect_input.text.strip()
+        self._refresh_list()
+
+    def _add_rule(self, instance):
+        if not self.case.suspects:
+            return
+        first = next(iter(self.case.suspects))
+        self.case.coercion_rules.append(CoercionRule(suspect_key=first, trigger='FIGHT', effect=''))
+        self.selected_idx = len(self.case.coercion_rules) - 1
+        self._refresh_list()
+        self._load_selected()
+
+    def _delete_rule(self, instance):
+        if self.selected_idx is None or self.selected_idx >= len(self.case.coercion_rules):
+            return
+        self.case.coercion_rules.pop(self.selected_idx)
+        self.selected_idx = 0 if self.case.coercion_rules else None
+        self._refresh_list()
+        self._load_selected()
 
 
 

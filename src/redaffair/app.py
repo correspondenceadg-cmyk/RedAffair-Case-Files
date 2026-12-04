@@ -708,6 +708,14 @@ class CaseSelectScreen(Screen):
             btn.bind(on_press=lambda x, cid=case_id: self.start_case(cid))
             case_layout.add_widget(btn)
 
+        verified_path = Path(App.get_running_app().user_data_dir) / 'verified' / 'workshop_case.json'
+        if verified_path.exists():
+            btn = Button(text='Workshop Verified', font_name=FONT_PATH if os.path.exists(FONT_PATH) else 'Roboto',
+                         font_size='24sp', background_color=(0.96, 0.93, 0.86, 1), color=(0, 0, 0, 1),
+                         size_hint=(1, None), height=120)
+            btn.bind(on_press=lambda x: self.start_case('verified_workshop'))
+            case_layout.add_widget(btn)
+
         scroll.add_widget(case_layout)
         layout.add_widget(scroll)
 
