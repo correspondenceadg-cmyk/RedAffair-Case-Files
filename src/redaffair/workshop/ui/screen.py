@@ -8,7 +8,7 @@ from kivy.uix.textinput import TextInput
 from kivy.uix.scrollview import ScrollView
 from kivy.uix.spinner import Spinner
 from kivy.graphics import Color, Rectangle
-from ...case import load_case, InvestigationItem, SpecialEvent
+from ...case import load_case, InvestigationItem, SpecialEvent, DialogueNode
 from ..verifier import verify_gates
 
 
@@ -96,6 +96,8 @@ class WorkshopScreen(Screen):
             return VerifyPanel(case=self.case)
         if key == 'events':
             return EventsEditorPanel(case=self.case)
+        if key == 'dialogue':
+            return DialogueEditorPanel(case=self.case)
         label = Label(text=f'SECTION: {key.upper()}\n\nSKELETON',
                       font_name=self._font, font_size='20sp',
                       color=(1, 0, 0, 1), halign='center', valign='middle')
@@ -448,6 +450,101 @@ class EventsEditorPanel(BoxLayout):
         event_id = f"EV-{idx:02d}"
         self.case.special_events.append(SpecialEvent(event_id=event_id, event_type='BLACKOUT', trigger_mode='free', trigger='', prose=''))
         self.selected_id = event_id
+        self._refresh_list()
+        self._load_selected()
+
+
+
+
+class DialogueEditorPanel(BoxLayout):
+    CATEGORIES = ['introduction', 'motive', 'gossip', 'confrontation', 'fight', 'surrender', 'cuff', 'reaction_evidence', 'reaction_event', 'reaction_suspect']
+
+    def __init__(self, case, **kwargs):
+        super().__init__(orientation='horizontal', spacing=8, **kwargs)
+        self.case = case
+        self.selected_id = case.dialogue_nodes[0].node_id if case.dialogue_nodes else None
+
+        left = BoxLayout(orientation='vertical', size_hint_x=0.34, spacing=6)
+        header = BoxLayout(orientation='horizontal', size_hint_y=None, height=48)
+        header.add_widget(Label(text='DIALOGUE', font_name=_font(), font_size='18sp', color=(1, 0, 0, 1)))
+        add_btn = Button(text='[+]', font_name=_font(), font_size='16sp', size_hint_x=None, width=60,
+                         background_color=(0.2, 0, 0, 1), color=(1, 1, 1, 1))
+        add_btn.bind(on_press=self._add_node)
+        header.add_widget(add_btn)
+        left.add_widget(header)
+
+        self.list_box = BoxLayout(orientation='vertical', spacing=2, size_hint_y=None)
+        self.list_box.bind(minimum_height=self.list_box.setter('height'))
+        scroll = ScrollView(size_hint=(1, 1))
+        scroll.add_widget(self.list_box)
+        left.add_widget(scroll)
+
+        right = BoxLayout(orientation='vertical', spacing=6, padding=[10, 0, 0, 0])
+        self.id_label = Label(text='-', font_name=_font(), font_size='14sp', color=(0.8, 0.8, 0.8, 1), size_hint_y=None, height=24)
+        self.category_spinner = Spinner(text='introduction', values=self.CATEGORIES, font_name=_font(), font_size='16sp', size_hint_y=None, height=48)
+        self.speaker_input = TextInput(font_name=_font(), font_size='16sp', multiline=False, size_hint_y=None, height=48)
+        self.target_input = TextInput(font_name=_font(), font_size='16sp', multiline=False, size_hint_y=None, height=48)
+        self.text_input = TextInput(font_name=_font(), font_size='16sp', multiline=True, size_hint_y=None, height=180)
+
+        right.add_widget(Label(text='NODE ID', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        right.add_widget(self.id_label)
+        right.add_widget(Label(text='CATEGORY', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        right.add_widget(self.category_spinner)
+        right.add_widget(Label(text='SPEAKER', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        right.add_widget(self.speaker_input)
+        right.add_widget(Label(text='TARGET', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        right.add_widget(self.target_input)
+        right.add_widget(Label(text='TEXT', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        right.add_widget(self.text_input)
+
+        save_btn = Button(text='SAVE NODE', font_name=_font(), font_size='16sp', background_color=(0.2, 0, 0, 1), color=(1, 1, 1, 1), size_hint_y=None, height=56)
+        save_btn.bind(on_press=self._save)
+        right.add_widget(save_btn)
+
+        self.add_widget(left)
+        self.add_widget(right)
+
+        self._refresh_list()
+        self._load_selected()
+
+    def _refresh_list(self):
+        self.list_box.clear_widgets()
+        for node in self.case.dialogue_nodes:
+            label = f"{node.node_id} {node.category}"
+            btn = Button(text=label, font_name=_font(), font_size='15sp', background_color=(0.1, 0.1, 0.1, 1), color=(0.95, 0.93, 0.86, 1), size_hint_y=None, height=48)
+            btn.bind(on_press=lambda inst, nid=node.node_id: self._select(nid))
+            self.list_box.add_widget(btn)
+
+    def _select(self, node_id):
+        self.selected_id = node_id
+        self._load_selected()
+        self._refresh_list()
+
+    def _load_selected(self):
+        node = next((n for n in self.case.dialogue_nodes if n.node_id == self.selected_id), None)
+        if not node:
+            return
+        self.id_label.text = node.node_id
+        self.category_spinner.text = node.category
+        self.speaker_input.text = node.speaker
+        self.target_input.text = node.target
+        self.text_input.text = node.text
+
+    def _save(self, instance):
+        node = next((n for n in self.case.dialogue_nodes if n.node_id == self.selected_id), None)
+        if not node:
+            return
+        node.category = self.category_spinner.text
+        node.speaker = self.speaker_input.text.strip()
+        node.target = self.target_input.text.strip()
+        node.text = self.text_input.text.strip()
+        self._refresh_list()
+
+    def _add_node(self, instance):
+        idx = len(self.case.dialogue_nodes) + 1
+        node_id = f"DLG-{idx:02d}"
+        self.case.dialogue_nodes.append(DialogueNode(node_id=node_id, category='introduction', speaker='', target='', text=''))
+        self.selected_id = node_id
         self._refresh_list()
         self._load_selected()
 
