@@ -20,9 +20,12 @@ def convictable(case, suspect_key):
     return hits >= case.required_incriminating
 
 
+def get_convictable(case):
+    return [k for k in case.suspects if convictable(case, k)]
+
+
 def verify_unique_bruteforce(case):
-    convicts = [k for k in case.suspects if convictable(case, k)]
-    return len(convicts) == 1
+    return len(get_convictable(case)) == 1
 
 
 def verify_unique_sat(case):
@@ -36,6 +39,35 @@ def verify_unique_sat(case):
         var = symbols[i]
         clauses.append([var] if convictable(case, k) else [-var])
     return solve(clauses, symbols)
+
+
+def sat_explain(case):
+    convicts = get_convictable(case)
+    sat_ok = verify_unique_sat(case)
+    if sat_ok and len(convicts) == 1:
+        return {
+            "ok": True,
+            "message": f"Unique convictable suspect: {case.suspects[convicts[0]].name}",
+            "convictable": convicts,
+        }
+    if len(convicts) == 0:
+        return {
+            "ok": False,
+            "message": "No suspect is convictable",
+            "convictable": [],
+        }
+    if len(convicts) > 1:
+        names = ", ".join(case.suspects[k].name for k in convicts)
+        return {
+            "ok": False,
+            "message": f"Ambiguous: {len(convicts)} convictable suspects ({names})",
+            "convictable": convicts,
+        }
+    return {
+        "ok": sat_ok,
+        "message": "SAT unique solution check failed",
+        "convictable": convicts,
+    }
 
 
 def verify_all(case):
@@ -87,10 +119,12 @@ def verify_gates(case: Case) -> list:
     })
 
     sat = verify_unique_sat(case)
+    sat_info = sat_explain(case)
     results.append({
         "gate": "sat_unique",
         "ok": sat,
-        "error": None if sat else "SAT solver failed to find a unique solution",
+        "error": None if sat else sat_info["message"],
+        "convictable": sat_info["convictable"],
     })
 
     try:
