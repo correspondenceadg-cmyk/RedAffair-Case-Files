@@ -7,7 +7,7 @@ from kivy.uix.button import Button
 from kivy.uix.textinput import TextInput
 from kivy.uix.scrollview import ScrollView
 from kivy.graphics import Color, Rectangle
-from ...case import load_case
+from ...case import load_case, InvestigationItem
 
 
 FONT_PATH = str(Path(__file__).resolve().parents[2] / 'fonts' / 'veteran_typewriter.ttf')
@@ -88,6 +88,8 @@ class WorkshopScreen(Screen):
     def _build_panel(self, key):
         if key == 'cast':
             return CastEditorPanel(case=self.case)
+        if key == 'evidence':
+            return EvidenceEditorPanel(case=self.case)
         label = Label(text=f'SECTION: {key.upper()}\n\nSKELETON',
                       font_name=self._font, font_size='20sp',
                       color=(1, 0, 0, 1), halign='center', valign='middle')
@@ -184,6 +186,138 @@ class CastEditorPanel(BoxLayout):
         sus.alibi = self.alibi_input.text.strip()
         sus.description = self.description_input.text.strip()
         self._refresh_list()
+
+
+
+
+class EvidenceEditorPanel(BoxLayout):
+    def __init__(self, case, **kwargs):
+        super().__init__(orientation='horizontal', spacing=8, **kwargs)
+        self.case = case
+        self.selected_id = next(iter(case.items)) if case.items else None
+
+        left = BoxLayout(orientation='vertical', size_hint_x=0.34, spacing=6)
+        header = BoxLayout(orientation='horizontal', size_hint_y=None, height=48)
+        header.add_widget(Label(text='EVIDENCE', font_name=_font(), font_size='18sp', color=(1, 0, 0, 1)))
+        add_btn = Button(text='[+]', font_name=_font(), font_size='16sp', size_hint_x=None, width=60,
+                         background_color=(0.2, 0, 0, 1), color=(1, 1, 1, 1))
+        add_btn.bind(on_press=self._add_item)
+        header.add_widget(add_btn)
+        left.add_widget(header)
+
+        self.list_box = BoxLayout(orientation='vertical', spacing=2, size_hint_y=None)
+        self.list_box.bind(minimum_height=self.list_box.setter('height'))
+        scroll = ScrollView(size_hint=(1, 1))
+        scroll.add_widget(self.list_box)
+        left.add_widget(scroll)
+
+        right = BoxLayout(orientation='vertical', spacing=6, padding=[10, 0, 0, 0])
+        self.id_label = Label(text='-', font_name=_font(), font_size='14sp', color=(0.8, 0.8, 0.8, 1), size_hint_y=None, height=24)
+        self.display_input = TextInput(font_name=_font(), font_size='16sp', multiline=False, size_hint_y=None, height=48)
+        self.type_input = TextInput(font_name=_font(), font_size='16sp', multiline=False, size_hint_y=None, height=48)
+        self.category_input = TextInput(font_name=_font(), font_size='16sp', multiline=False, size_hint_y=None, height=48)
+        self.prose_input = TextInput(font_name=_font(), font_size='16sp', multiline=True, size_hint_y=None, height=120)
+        self.room_input = TextInput(font_name=_font(), font_size='16sp', multiline=False, size_hint_y=None, height=48)
+        self.spot_input = TextInput(font_name=_font(), font_size='16sp', multiline=False, size_hint_y=None, height=48)
+        self.acquisition_input = TextInput(font_name=_font(), font_size='16sp', multiline=False, size_hint_y=None, height=48)
+        self.implicates_input = TextInput(font_name=_font(), font_size='16sp', multiline=False, size_hint_y=None, height=48)
+        self.exonerates_input = TextInput(font_name=_font(), font_size='16sp', multiline=False, size_hint_y=None, height=48)
+        self.misleading_input = TextInput(font_name=_font(), font_size='16sp', multiline=False, size_hint_y=None, height=48)
+
+        right.add_widget(Label(text='ITEM ID', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        right.add_widget(self.id_label)
+        right.add_widget(Label(text='DISPLAY NAME', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        right.add_widget(self.display_input)
+        right.add_widget(Label(text='TYPE (evidence|clue)', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        right.add_widget(self.type_input)
+        right.add_widget(Label(text='CATEGORY', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        right.add_widget(self.category_input)
+        right.add_widget(Label(text='PROSE', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        right.add_widget(self.prose_input)
+        right.add_widget(Label(text='ROOM', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        right.add_widget(self.room_input)
+        right.add_widget(Label(text='SPOT', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        right.add_widget(self.spot_input)
+        right.add_widget(Label(text='ACQUISITION', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        right.add_widget(self.acquisition_input)
+        right.add_widget(Label(text='IMPLICATES (COMMA SEPARATED)', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        right.add_widget(self.implicates_input)
+        right.add_widget(Label(text='EXONERATES (COMMA SEPARATED)', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        right.add_widget(self.exonerates_input)
+        right.add_widget(Label(text='MISLEADING (true|false)', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        right.add_widget(self.misleading_input)
+
+        save_btn = Button(text='SAVE EVIDENCE', font_name=_font(), font_size='16sp', background_color=(0.2, 0, 0, 1), color=(1, 1, 1, 1), size_hint_y=None, height=56)
+        save_btn.bind(on_press=self._save)
+        right.add_widget(save_btn)
+
+        self.add_widget(left)
+        self.add_widget(right)
+
+        self._refresh_list()
+        self._load_selected()
+
+    def _refresh_list(self):
+        self.list_box.clear_widgets()
+        for item_id, item in self.case.items.items():
+            label = f"{item_id} {item.display_name}"
+            if item.item_type == 'clue':
+                label += " [CLUE]"
+            btn = Button(text=label, font_name=_font(), font_size='15sp', background_color=(0.1, 0.1, 0.1, 1), color=(0.95, 0.93, 0.86, 1), size_hint_y=None, height=48)
+            btn.bind(on_press=lambda inst, iid=item_id: self._select(iid))
+            self.list_box.add_widget(btn)
+
+    def _select(self, item_id):
+        self.selected_id = item_id
+        self._load_selected()
+        self._refresh_list()
+
+    def _load_selected(self):
+        item = self.case.items.get(self.selected_id)
+        if not item:
+            return
+        self.id_label.text = item.item_id
+        self.display_input.text = item.display_name
+        self.type_input.text = item.item_type
+        self.category_input.text = item.category
+        self.prose_input.text = item.prose
+        self.room_input.text = item.room
+        self.spot_input.text = item.spot
+        self.acquisition_input.text = item.acquisition
+        self.implicates_input.text = ", ".join(item.implicates)
+        self.exonerates_input.text = ", ".join(item.exonerates)
+        self.misleading_input.text = "true" if item.misleading else "false"
+
+    def _save(self, instance):
+        item = self.case.items.get(self.selected_id)
+        if not item:
+            return
+        item.display_name = self.display_input.text.strip() or item.display_name
+        new_type = self.type_input.text.strip().lower()
+        if new_type in ("evidence", "clue"):
+            item.item_type = new_type
+        item.category = self.category_input.text.strip()
+        item.prose = self.prose_input.text.strip()
+        item.room = self.room_input.text.strip()
+        item.spot = self.spot_input.text.strip()
+        new_acq = self.acquisition_input.text.strip().lower()
+        if new_acq in ("search", "examine", "take", "body_search", "coercion", "container_open"):
+            item.acquisition = new_acq
+        item.implicates = [t.strip() for t in self.implicates_input.text.split(',') if t.strip()]
+        item.exonerates = [t.strip() for t in self.exonerates_input.text.split(',') if t.strip()]
+        item.misleading = self.misleading_input.text.strip().lower() in ("true", "1", "yes")
+        self._refresh_list()
+
+    def _add_item(self, instance):
+        idx = len(self.case.items) + 1
+        item_id = f"E-{idx:02d}"
+        while item_id in self.case.items:
+            idx += 1
+            item_id = f"E-{idx:02d}"
+        self.case.items[item_id] = InvestigationItem(item_id=item_id, display_name=f"Evidence {idx}")
+        self.selected_id = item_id
+        self._refresh_list()
+        self._load_selected()
 
 
 
