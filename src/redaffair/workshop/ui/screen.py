@@ -8,7 +8,7 @@ from kivy.uix.textinput import TextInput
 from kivy.uix.scrollview import ScrollView
 from kivy.uix.spinner import Spinner
 from kivy.graphics import Color, Rectangle
-from ...case import load_case, InvestigationItem, SpecialEvent, DialogueNode
+from ...case import load_case, InvestigationItem, SpecialEvent, DialogueNode, Victim
 from ..verifier import verify_gates
 
 
@@ -98,6 +98,8 @@ class WorkshopScreen(Screen):
             return EventsEditorPanel(case=self.case)
         if key == 'dialogue':
             return DialogueEditorPanel(case=self.case)
+        if key == 'meta':
+            return MetaEditorPanel(case=self.case)
         label = Label(text=f'SECTION: {key.upper()}\n\nSKELETON',
                       font_name=self._font, font_size='20sp',
                       color=(1, 0, 0, 1), halign='center', valign='middle')
@@ -547,6 +549,55 @@ class DialogueEditorPanel(BoxLayout):
         self.selected_id = node_id
         self._refresh_list()
         self._load_selected()
+
+
+
+
+class MetaEditorPanel(BoxLayout):
+    def __init__(self, case, **kwargs):
+        super().__init__(orientation='vertical', spacing=8, padding=[10, 0, 0, 0], **kwargs)
+        self.case = case
+
+        self.title_input = TextInput(font_name=_font(), font_size='16sp', multiline=False, size_hint_y=None, height=56)
+        self.required_input = TextInput(font_name=_font(), font_size='16sp', multiline=False, size_hint_y=None, height=56)
+        self.victim_name_input = TextInput(font_name=_font(), font_size='16sp', multiline=False, size_hint_y=None, height=56)
+        self.victim_desc_input = TextInput(font_name=_font(), font_size='16sp', multiline=True, size_hint_y=None, height=160)
+
+        self.add_widget(Label(text='TITLE', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        self.add_widget(self.title_input)
+        self.add_widget(Label(text='REQUIRED INCRIMINATING', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        self.add_widget(self.required_input)
+        self.add_widget(Label(text='VICTIM NAME', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        self.add_widget(self.victim_name_input)
+        self.add_widget(Label(text='VICTIM DESCRIPTION', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        self.add_widget(self.victim_desc_input)
+
+        save_btn = Button(text='SAVE META', font_name=_font(), font_size='16sp', background_color=(0.2, 0, 0, 1), color=(1, 1, 1, 1), size_hint_y=None, height=56)
+        save_btn.bind(on_press=self._save)
+        self.add_widget(save_btn)
+
+        self._load()
+
+    def _load(self):
+        self.title_input.text = self.case.title or ""
+        self.required_input.text = str(self.case.required_incriminating)
+        if self.case.victim:
+            self.victim_name_input.text = self.case.victim.name or ""
+            self.victim_desc_input.text = self.case.victim.description or ""
+        else:
+            self.victim_name_input.text = ""
+            self.victim_desc_input.text = ""
+
+    def _save(self, instance):
+        self.case.title = self.title_input.text.strip()
+        try:
+            self.case.required_incriminating = int(self.required_input.text.strip())
+        except Exception:
+            pass
+        if not self.case.victim:
+            self.case.victim = Victim()
+        self.case.victim.name = self.victim_name_input.text.strip()
+        self.case.victim.description = self.victim_desc_input.text.strip()
 
 
 
