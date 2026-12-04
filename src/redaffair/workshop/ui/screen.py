@@ -8,6 +8,7 @@ from kivy.uix.textinput import TextInput
 from kivy.uix.scrollview import ScrollView
 from kivy.graphics import Color, Rectangle
 from ...case import load_case, InvestigationItem
+from ..verifier import verify_gates
 
 
 FONT_PATH = str(Path(__file__).resolve().parents[2] / 'fonts' / 'veteran_typewriter.ttf')
@@ -90,6 +91,8 @@ class WorkshopScreen(Screen):
             return CastEditorPanel(case=self.case)
         if key == 'evidence':
             return EvidenceEditorPanel(case=self.case)
+        if key == 'verify':
+            return VerifyPanel(case=self.case)
         label = Label(text=f'SECTION: {key.upper()}\n\nSKELETON',
                       font_name=self._font, font_size='20sp',
                       color=(1, 0, 0, 1), halign='center', valign='middle')
@@ -318,6 +321,34 @@ class EvidenceEditorPanel(BoxLayout):
         self.selected_id = item_id
         self._refresh_list()
         self._load_selected()
+
+
+
+class VerifyPanel(BoxLayout):
+    def __init__(self, case, **kwargs):
+        super().__init__(orientation='vertical', spacing=8, **kwargs)
+        self.case = case
+        self.results_box = BoxLayout(orientation='vertical', spacing=4, size_hint_y=None)
+        self.results_box.bind(minimum_height=self.results_box.setter('height'))
+        scroll = ScrollView(size_hint=(1, 1)); scroll.add_widget(self.results_box); self.add_widget(scroll)
+        run_btn = Button(text='RUN VERIFICATION', font_name=_font(), font_size='16sp', background_color=(0.2, 0, 0, 1), color=(1, 1, 1, 1), size_hint_y=None, height=56)
+        run_btn.bind(on_press=self._run); self.add_widget(run_btn)
+        self._run()
+    def _run(self, instance=None):
+        self.results_box.clear_widgets()
+        for r in verify_gates(self.case):
+            status = '[OK]' if r['ok'] else '[X]'
+            color = (0.8, 0.8, 0.8, 1) if r['ok'] else (1, 0, 0, 1)
+            text = f"{status} {r['gate']}"
+            if r.get('error'):
+                text += f"\n    {r['error']}"
+            if r.get('convictable'):
+                names = ', '.join(self.case.suspects[k].name for k in r['convictable'])
+                text += f"\n    Convictable: {names}"
+            lbl = Label(text=text, font_name=_font(), font_size='14sp', color=color, halign='left', valign='top', size_hint_y=None)
+            lbl.bind(width=lambda inst, w: setattr(inst, 'text_size', (w, None)))
+            lbl.bind(texture_size=lambda inst, size: setattr(inst, 'height', size[1] + 12))
+            self.results_box.add_widget(lbl)
 
 
 
