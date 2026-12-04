@@ -283,22 +283,22 @@ class EvidenceEditorPanel(BoxLayout):
         right = BoxLayout(orientation='vertical', spacing=6, padding=[10, 0, 0, 0])
         self.id_label = Label(text='-', font_name=_font(), font_size='14sp', color=(0.8, 0.8, 0.8, 1), size_hint_y=None, height=24)
         self.display_input = TextInput(font_name=_font(), font_size='16sp', multiline=False, size_hint_y=None, height=48)
-        self.type_input = TextInput(font_name=_font(), font_size='16sp', multiline=False, size_hint_y=None, height=48)
+        self.type_spinner = Spinner(text='evidence', values=['evidence', 'clue'], font_name=_font(), font_size='16sp', size_hint_y=None, height=48)
         self.category_input = TextInput(font_name=_font(), font_size='16sp', multiline=False, size_hint_y=None, height=48)
         self.prose_input = TextInput(font_name=_font(), font_size='16sp', multiline=True, size_hint_y=None, height=120)
         self.room_input = TextInput(font_name=_font(), font_size='16sp', multiline=False, size_hint_y=None, height=48)
         self.spot_input = TextInput(font_name=_font(), font_size='16sp', multiline=False, size_hint_y=None, height=48)
-        self.acquisition_input = TextInput(font_name=_font(), font_size='16sp', multiline=False, size_hint_y=None, height=48)
+        self.acquisition_spinner = Spinner(text='examine', values=['search', 'examine', 'take', 'body_search', 'coercion', 'container_open'], font_name=_font(), font_size='16sp', size_hint_y=None, height=48)
         self.implicates_input = TextInput(font_name=_font(), font_size='16sp', multiline=False, size_hint_y=None, height=48)
         self.exonerates_input = TextInput(font_name=_font(), font_size='16sp', multiline=False, size_hint_y=None, height=48)
-        self.misleading_input = TextInput(font_name=_font(), font_size='16sp', multiline=False, size_hint_y=None, height=48)
+        self.misleading_toggle = ToggleButton(text='MISLEADING: FALSE', font_name=_font(), font_size='16sp', background_color=(0.1, 0.1, 0.1, 1), color=(0.95, 0.93, 0.86, 1), size_hint_y=None, height=48)
 
         right.add_widget(Label(text='ITEM ID', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
         right.add_widget(self.id_label)
         right.add_widget(Label(text='DISPLAY NAME', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
         right.add_widget(self.display_input)
         right.add_widget(Label(text='TYPE (evidence|clue)', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
-        right.add_widget(self.type_input)
+        right.add_widget(self.type_spinner)
         right.add_widget(Label(text='CATEGORY', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
         right.add_widget(self.category_input)
         right.add_widget(Label(text='PROSE', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
@@ -308,13 +308,13 @@ class EvidenceEditorPanel(BoxLayout):
         right.add_widget(Label(text='SPOT', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
         right.add_widget(self.spot_input)
         right.add_widget(Label(text='ACQUISITION', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
-        right.add_widget(self.acquisition_input)
+        right.add_widget(self.acquisition_spinner)
         right.add_widget(Label(text='IMPLICATES (COMMA SEPARATED)', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
         right.add_widget(self.implicates_input)
         right.add_widget(Label(text='EXONERATES (COMMA SEPARATED)', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
         right.add_widget(self.exonerates_input)
         right.add_widget(Label(text='MISLEADING (true|false)', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
-        right.add_widget(self.misleading_input)
+        right.add_widget(self.misleading_toggle)
 
         save_btn = Button(text='SAVE EVIDENCE', font_name=_font(), font_size='16sp', background_color=(0.2, 0, 0, 1), color=(1, 1, 1, 1), size_hint_y=None, height=56)
         save_btn.bind(on_press=self._save)
@@ -351,34 +351,35 @@ class EvidenceEditorPanel(BoxLayout):
             return
         self.id_label.text = item.item_id
         self.display_input.text = item.display_name
-        self.type_input.text = item.item_type
+        self.type_spinner.text = item.item_type
         self.category_input.text = item.category
         self.prose_input.text = item.prose
         self.room_input.text = item.room
         self.spot_input.text = item.spot
-        self.acquisition_input.text = item.acquisition
+        self.acquisition_spinner.text = item.acquisition
         self.implicates_input.text = ", ".join(item.implicates)
         self.exonerates_input.text = ", ".join(item.exonerates)
-        self.misleading_input.text = "true" if item.misleading else "false"
+        self.misleading_toggle.state = 'down' if item.misleading else 'normal'
+        self.misleading_toggle.text = 'MISLEADING: TRUE' if item.misleading else 'MISLEADING: FALSE'
 
     def _save(self, instance):
         item = self.case.items.get(self.selected_id)
         if not item:
             return
         item.display_name = self.display_input.text.strip() or item.display_name
-        new_type = self.type_input.text.strip().lower()
+        new_type = self.type_spinner.text.strip().lower()
         if new_type in ("evidence", "clue"):
             item.item_type = new_type
         item.category = self.category_input.text.strip()
         item.prose = self.prose_input.text.strip()
         item.room = self.room_input.text.strip()
         item.spot = self.spot_input.text.strip()
-        new_acq = self.acquisition_input.text.strip().lower()
+        new_acq = self.acquisition_spinner.text.strip().lower()
         if new_acq in ("search", "examine", "take", "body_search", "coercion", "container_open"):
             item.acquisition = new_acq
         item.implicates = [t.strip() for t in self.implicates_input.text.split(',') if t.strip()]
         item.exonerates = [t.strip() for t in self.exonerates_input.text.split(',') if t.strip()]
-        item.misleading = self.misleading_input.text.strip().lower() in ("true", "1", "yes")
+        item.misleading = self.misleading_toggle.state == 'down'
         self._refresh_list()
 
     def _add_item(self, instance):
