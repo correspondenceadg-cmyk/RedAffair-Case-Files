@@ -6,8 +6,9 @@ from kivy.uix.label import Label
 from kivy.uix.button import Button
 from kivy.uix.textinput import TextInput
 from kivy.uix.scrollview import ScrollView
+from kivy.uix.spinner import Spinner
 from kivy.graphics import Color, Rectangle
-from ...case import load_case, InvestigationItem
+from ...case import load_case, InvestigationItem, SpecialEvent
 from ..verifier import verify_gates
 
 
@@ -93,6 +94,8 @@ class WorkshopScreen(Screen):
             return EvidenceEditorPanel(case=self.case)
         if key == 'verify':
             return VerifyPanel(case=self.case)
+        if key == 'events':
+            return EventsEditorPanel(case=self.case)
         label = Label(text=f'SECTION: {key.upper()}\n\nSKELETON',
                       font_name=self._font, font_size='20sp',
                       color=(1, 0, 0, 1), halign='center', valign='middle')
@@ -349,6 +352,104 @@ class VerifyPanel(BoxLayout):
             lbl.bind(width=lambda inst, w: setattr(inst, 'text_size', (w, None)))
             lbl.bind(texture_size=lambda inst, size: setattr(inst, 'height', size[1] + 12))
             self.results_box.add_widget(lbl)
+
+
+
+
+class EventsEditorPanel(BoxLayout):
+    EVENT_TYPES = ['BLACKOUT', 'UNEXPECTED_VISITOR', 'DECOMPRESSION', 'CONFESSION', 'SUSPECT_ESCAPE', 'LOCKDOWN']
+
+    def __init__(self, case, **kwargs):
+        super().__init__(orientation='horizontal', spacing=8, **kwargs)
+        self.case = case
+        self.selected_id = case.special_events[0].event_id if case.special_events else None
+
+        left = BoxLayout(orientation='vertical', size_hint_x=0.34, spacing=6)
+        header = BoxLayout(orientation='horizontal', size_hint_y=None, height=48)
+        header.add_widget(Label(text='EVENTS', font_name=_font(), font_size='18sp', color=(1, 0, 0, 1)))
+        self.add_btn = Button(text='[+]', font_name=_font(), font_size='16sp', size_hint_x=None, width=60,
+                              background_color=(0.2, 0, 0, 1), color=(1, 1, 1, 1))
+        self.add_btn.bind(on_press=self._add_event)
+        header.add_widget(self.add_btn)
+        left.add_widget(header)
+
+        self.list_box = BoxLayout(orientation='vertical', spacing=2, size_hint_y=None)
+        self.list_box.bind(minimum_height=self.list_box.setter('height'))
+        scroll = ScrollView(size_hint=(1, 1))
+        scroll.add_widget(self.list_box)
+        left.add_widget(scroll)
+
+        right = BoxLayout(orientation='vertical', spacing=6, padding=[10, 0, 0, 0])
+        self.id_label = Label(text='-', font_name=_font(), font_size='14sp', color=(0.8, 0.8, 0.8, 1), size_hint_y=None, height=24)
+        self.type_spinner = Spinner(text='BLACKOUT', values=self.EVENT_TYPES, font_name=_font(), font_size='16sp', size_hint_y=None, height=48)
+        self.mode_spinner = Spinner(text='free', values=['free', 'scripted'], font_name=_font(), font_size='16sp', size_hint_y=None, height=48)
+        self.trigger_input = TextInput(font_name=_font(), font_size='16sp', multiline=False, size_hint_y=None, height=48)
+        self.prose_input = TextInput(font_name=_font(), font_size='16sp', multiline=True, size_hint_y=None, height=160)
+
+        right.add_widget(Label(text='EVENT ID', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        right.add_widget(self.id_label)
+        right.add_widget(Label(text='TYPE', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        right.add_widget(self.type_spinner)
+        right.add_widget(Label(text='TRIGGER MODE', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        right.add_widget(self.mode_spinner)
+        right.add_widget(Label(text='TRIGGER', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        right.add_widget(self.trigger_input)
+        right.add_widget(Label(text='PROSE', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        right.add_widget(self.prose_input)
+
+        save_btn = Button(text='SAVE EVENT', font_name=_font(), font_size='16sp', background_color=(0.2, 0, 0, 1), color=(1, 1, 1, 1), size_hint_y=None, height=56)
+        save_btn.bind(on_press=self._save)
+        right.add_widget(save_btn)
+
+        self.add_widget(left)
+        self.add_widget(right)
+
+        self._refresh_list()
+        self._load_selected()
+
+    def _refresh_list(self):
+        self.list_box.clear_widgets()
+        for event in self.case.special_events:
+            label = f"{event.event_id} {event.event_type}"
+            btn = Button(text=label, font_name=_font(), font_size='15sp', background_color=(0.1, 0.1, 0.1, 1), color=(0.95, 0.93, 0.86, 1), size_hint_y=None, height=48)
+            btn.bind(on_press=lambda inst, eid=event.event_id: self._select(eid))
+            self.list_box.add_widget(btn)
+        self.add_btn.disabled = len(self.case.special_events) >= self.case.event_limit
+
+    def _select(self, event_id):
+        self.selected_id = event_id
+        self._load_selected()
+        self._refresh_list()
+
+    def _load_selected(self):
+        event = next((e for e in self.case.special_events if e.event_id == self.selected_id), None)
+        if not event:
+            return
+        self.id_label.text = event.event_id
+        self.type_spinner.text = event.event_type
+        self.mode_spinner.text = event.trigger_mode
+        self.trigger_input.text = event.trigger
+        self.prose_input.text = event.prose
+
+    def _save(self, instance):
+        event = next((e for e in self.case.special_events if e.event_id == self.selected_id), None)
+        if not event:
+            return
+        event.event_type = self.type_spinner.text
+        event.trigger_mode = self.mode_spinner.text
+        event.trigger = self.trigger_input.text.strip()
+        event.prose = self.prose_input.text.strip()
+        self._refresh_list()
+
+    def _add_event(self, instance):
+        if len(self.case.special_events) >= self.case.event_limit:
+            return
+        idx = len(self.case.special_events) + 1
+        event_id = f"EV-{idx:02d}"
+        self.case.special_events.append(SpecialEvent(event_id=event_id, event_type='BLACKOUT', trigger_mode='free', trigger='', prose=''))
+        self.selected_id = event_id
+        self._refresh_list()
+        self._load_selected()
 
 
 
