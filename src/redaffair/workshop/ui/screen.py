@@ -9,7 +9,7 @@ from kivy.uix.scrollview import ScrollView
 from kivy.uix.spinner import Spinner
 from kivy.graphics import Color, Rectangle
 from ...case import load_case, InvestigationItem, SpecialEvent, DialogueNode, Victim
-from ..verifier import verify_gates
+from ..verifier import verify_gates, validate_import
 
 
 FONT_PATH = str(Path(__file__).resolve().parents[2] / 'fonts' / 'veteran_typewriter.ttf')
@@ -100,6 +100,8 @@ class WorkshopScreen(Screen):
             return DialogueEditorPanel(case=self.case)
         if key == 'meta':
             return MetaEditorPanel(case=self.case)
+        if key == 'import':
+            return ImportPanel(case=self.case)
         label = Label(text=f'SECTION: {key.upper()}\n\nSKELETON',
                       font_name=self._font, font_size='20sp',
                       color=(1, 0, 0, 1), halign='center', valign='middle')
@@ -598,6 +600,40 @@ class MetaEditorPanel(BoxLayout):
             self.case.victim = Victim()
         self.case.victim.name = self.victim_name_input.text.strip()
         self.case.victim.description = self.victim_desc_input.text.strip()
+
+
+
+
+class ImportPanel(BoxLayout):
+    def __init__(self, case, **kwargs):
+        super().__init__(orientation='vertical', spacing=8, padding=[10, 0, 0, 0], **kwargs)
+        self.case = case
+
+        self.json_input = TextInput(font_name=_font(), font_size='14sp', multiline=True, size_hint_y=None, height=320,
+                                    background_color=(0.08, 0.08, 0.08, 1), foreground_color=(0.95, 0.93, 0.86, 1))
+        self.result_label = Label(text='Paste JSON and run validation.', font_name=_font(), font_size='14sp',
+                                  color=(0.8, 0.8, 0.8, 1), halign='left', valign='top', size_hint_y=None, height=160)
+        self.result_label.bind(width=lambda inst, w: setattr(inst, 'text_size', (w, None)))
+
+        validate_btn = Button(text='VALIDATE IMPORT', font_name=_font(), font_size='16sp',
+                              background_color=(0.2, 0, 0, 1), color=(1, 1, 1, 1),
+                              size_hint_y=None, height=56)
+        validate_btn.bind(on_press=self._validate)
+
+        self.add_widget(Label(text='PASTE JSON', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        self.add_widget(self.json_input)
+        self.add_widget(validate_btn)
+        self.add_widget(self.result_label)
+
+    def _validate(self, instance):
+        raw = self.json_input.text.strip()
+        if not raw:
+            self.result_label.text = '[X] Paste JSON first'
+            self.result_label.color = (1, 0, 0, 1)
+            return
+        ok, msg = validate_import(raw)
+        self.result_label.text = ('[OK] ' if ok else '[X] ') + msg
+        self.result_label.color = (0.8, 0.8, 0.8, 1) if ok else (1, 0, 0, 1)
 
 
 
