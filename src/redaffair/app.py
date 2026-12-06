@@ -118,6 +118,7 @@ FONT_PATH = asset_path('fonts/veteran_typewriter.ttf')
 FONT_PATH_TYPEY = asset_path('fonts/typey_mctypeface.otf')
 FONT_PATH_ASCII = asset_path('fonts/komikaze_braille.ttf')
 
+FONT_PATH_LOGO = asset_path('fonts/thirdman.ttf')
 PREVIEW_FONTS = [
     ('Thirdman', FONT_PATH_LOGO),
     ('Veteran Typewriter', FONT_PATH),
@@ -137,7 +138,6 @@ PREVIEW_FONTS = [
 
 FONT_PREVIEW_SAMPLE = "Aa Bb Cc 0123\n[] + > _ / - : . , ? !\n– — ’ • ∞ © … é †\nABCDEFGHIJKLMNOPQRSTUVWXYZ\nabcdefghijklmnopqrstuvwxyz"
 FONT_PATH_DYSLEXIC = asset_path('fonts/OpenDyslexicAlta-Regular.otf')
-FONT_PATH_LOGO = asset_path('fonts/thirdman.ttf')
 
 DARK_THEME = {
     'fg': (1, 0, 0, 1),
