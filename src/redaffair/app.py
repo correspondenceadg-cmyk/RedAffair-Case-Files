@@ -132,8 +132,9 @@ PREVIEW_FONTS = [
     ('Love Light', asset_path('fonts/love_light_regular.ttf')),
     ('Leave No Fingerprints', asset_path('fonts/leave_no_fingerprints.ttf')),
     ('My Scars OT', asset_path('fonts/myscars_ot.otf')),
-    ('My Bleeding Scars OT', asset_path('fonts/mybleedingscars_ot.otf')),
+    ('My Bleeding Scars TT', asset_path('fonts/mybleedingscars_tt.ttf')),
     ('Powder FS', asset_path('fonts/powderfs.ttf')),
+    ('Braille', asset_path('fonts/braille.ttf')),
 ]
 
 FONT_PREVIEW_SAMPLE = "Aa Bb Cc 0123\n[] + > _ / - : . , ? !\n– — ’ • ∞ © … é †\nABCDEFGHIJKLMNOPQRSTUVWXYZ\nabcdefghijklmnopqrstuvwxyz"
@@ -383,7 +384,7 @@ class SplashScreen(Screen):
             lbl = Label(text=title_text,
                         font_name=FONT_PATH_LOGO if os.path.exists(FONT_PATH_LOGO) else 'Roboto',
                         font_size=title_font_size,
-                        color=(1, 1, 1, 1),
+                        color=(0, 0, 0, 1),
                         halign='center', valign='middle',
                         size_hint=(None, None),
                         pos=(dx, dy))
@@ -412,7 +413,7 @@ class SplashScreen(Screen):
         self.spinner_scatter.add_widget(self.spinner_image)
         self.layout.add_widget(self.spinner_scatter)
 
-        self.copyright_label = Label(text='SiliCast Games © 2026',
+        self.copyright_label = Label(text='SiliCast Games (c) 2026',
                                      font_name=FONT_PATH if os.path.exists(FONT_PATH) else 'Roboto',
                                      font_size='11sp', color=(1, 0, 0, 1),
                                      size_hint=(None, None),
@@ -537,7 +538,7 @@ class GameUI(BoxLayout):
         input_layout = BoxLayout(orientation='vertical', size_hint=(1, 0.1))
         
         self.input_box = TextInput(
-            hint_text='Type command…',
+            hint_text='Type command...',
             font_name=font_to_use,
             font_size='18sp',
             foreground_color=fg_color,
