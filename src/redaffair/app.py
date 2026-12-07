@@ -414,7 +414,7 @@ class SplashScreen(Screen):
         self.layout.add_widget(self.spinner_scatter)
 
         self.copyright_label = Label(text='SiliCast Games (c) 2026',
-                                     font_name=FONT_PATH if os.path.exists(FONT_PATH) else 'Roboto',
+                                     font_name=asset_path('fonts/myscars_ot.otf'),
                                      font_size='11sp', color=(1, 0, 0, 1),
                                      size_hint=(None, None),
                                      pos_hint={'center_x': 0.5, 'y': 0.04})
@@ -1668,30 +1668,44 @@ class FontPreviewScreen(Screen):
 class ProductionCardScreen(Screen):
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
-        layout = BoxLayout(orientation='vertical', padding=40, spacing=20)
-        with self.canvas.before:
+        self.layout = BoxLayout(orientation='vertical', padding=40, spacing=20)
+        with self.layout.canvas.before:
             Color(0, 0, 0, 1)
-            self.bg_rect = Rectangle(size=self.size, pos=self.pos)
-        self.bind(size=self._update_bg, pos=self._update_bg)
+            self.bg_rect = Rectangle(size=self.layout.size, pos=self.layout.pos)
+        self.layout.bind(size=self._update_bg, pos=self._update_bg)
+
+        self.title = Label(text='SiliCast\nGames', font_name=FONT_PATH_LOGO, font_size='46sp',
+                           color=(1, 1, 1, 1), halign='center', valign='middle')
+        self.title.bind(size=lambda inst, size: setattr(inst, 'text_size', (size[0], None)))
+        self.layout.add_widget(self.title)
 
         catgirl = asset_path('fonts/catgirl_system.ttf')
-        glyph = Label(text='n', font_name=catgirl if os.path.exists(catgirl) else 'Roboto',
-                      font_size='96sp', color=(1, 0, 0, 1), size_hint=(1, 1))
-        layout.add_widget(glyph)
+        self.glyph = Label(text='n', font_name=catgirl if os.path.exists(catgirl) else 'Roboto',
+                           font_size='96sp', color=(1, 1, 1, 1), halign='center')
+        self.layout.add_widget(self.glyph)
 
-        back = Button(text='Back', font_size='24sp', background_color=(0.2, 0, 0, 1),
-                      color=(1, 1, 1, 1), size_hint=(1, None), height=100)
-        back.bind(on_press=self.go_back)
-        layout.add_widget(back)
+        rights = asset_path('fonts/mybleedingscars_tt.ttf')
+        self.rights = Label(text='All Rights Reserved', font_name=rights if os.path.exists(rights) else 'Roboto',
+                            font_size='16sp', color=(1, 1, 1, 1), halign='center', valign='bottom')
+        self.layout.add_widget(self.rights)
 
-        self.add_widget(layout)
+        self.add_widget(self.layout)
 
     def _update_bg(self, instance, value):
         self.bg_rect.size = instance.size
         self.bg_rect.pos = instance.pos
 
-    def go_back(self, instance):
-        self.manager.current = 'cheats'
+    def on_enter(self):
+        self.layout.opacity = 0
+        fade_in = Animation(opacity=1, duration=1.0)
+        fade_in.bind(on_complete=lambda *a: Clock.schedule_once(self._hold, 4))
+        fade_in.start(self.layout)
+
+    def _hold(self, dt):
+        fade_out = Animation(opacity=0, duration=1.0)
+        fade_out.bind(on_complete=lambda *a: setattr(self.manager, 'current', 'menu'))
+        fade_out.start(self.layout)
+
 
 
 class RootWidget(FloatLayout):
