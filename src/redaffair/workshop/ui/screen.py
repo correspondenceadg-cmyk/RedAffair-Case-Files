@@ -103,7 +103,7 @@ class WorkshopScreen(Screen):
                 return Case.from_dict(json.loads(path.read_text()))
             except Exception:
                 pass
-        return load_case('classic')
+        return Case(case_id='Draft-001', title='Custom Case')
 
     def _save_draft(self):
         app = App.get_running_app()
@@ -228,7 +228,7 @@ class CastEditorPanel(BoxLayout):
         right = BoxLayout(orientation='vertical', spacing=6, padding=[10, 0, 0, 0])
         self.name_input = TextInput(font_name=_font(), font_size='16sp', multiline=False, size_hint_y=None, height=48)
         self.role_input = TextInput(font_name=_font(), font_size='16sp', multiline=False, size_hint_y=None, height=48)
-        self.age_input = TextInput(font_name=_font(), font_size='16sp', multiline=False, size_hint_y=None, height=48)
+        self.age_input = TextInput(font_name=_font(), font_size='16sp', multiline=False, size_hint_y=None, height=48, disabled=True, disabled_foreground_color=(1, 0, 0, 1))
         self.traits_input = TextInput(font_name=_font(), font_size='16sp', multiline=False, size_hint_y=None, height=48)
         self.alibi_input = TextInput(font_name=_font(), font_size='16sp', multiline=True, size_hint_y=None, height=80)
         self.description_input = TextInput(font_name=_font(), font_size='16sp', multiline=True, size_hint_y=None, height=120)
