@@ -80,7 +80,7 @@ class WorkshopScreen(Screen):
                                        color=(0.6, 0.6, 0.6, 1), size_hint_y=None, height=36)
         rail.add_widget(self.rail_status_label)
 
-        self.content = BoxLayout(orientation='vertical', padding=[24, 18], spacing=10)
+        self.content = BoxLayout(orientation='vertical', padding=[24, 80, 24, 18], spacing=10)
         root.add_widget(rail)
         root.add_widget(self.content)
         self.add_widget(root)
