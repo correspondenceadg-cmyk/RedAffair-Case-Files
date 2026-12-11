@@ -676,7 +676,7 @@ class GameUI(BoxLayout):
 class CaseSelectScreen(Screen):
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
-        layout = BoxLayout(orientation='vertical', padding=50, spacing=20)
+        layout = BoxLayout(orientation='vertical', padding=[50, 90, 50, 50], spacing=20)
         with self.canvas.before:
             Color(0, 0, 0, 1)
             self.bg_rect = Rectangle(size=self.size, pos=self.pos)
@@ -750,7 +750,7 @@ class CaseSelectScreen(Screen):
 class MenuScreen(Screen):
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
-        layout = BoxLayout(orientation='vertical', padding=50, spacing=20)
+        layout = BoxLayout(orientation='vertical', padding=[50, 90, 50, 50], spacing=20)
         with self.canvas.before:
             Color(0, 0, 0, 1)
             self.bg_rect = Rectangle(size=self.size, pos=self.pos)
@@ -842,7 +842,7 @@ class MenuScreen(Screen):
 class AboutScreen(Screen):
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
-        layout = BoxLayout(orientation='vertical', padding=50, spacing=20)
+        layout = BoxLayout(orientation='vertical', padding=[50, 90, 50, 50], spacing=20)
         with self.canvas.before:
             Color(0, 0, 0, 1)
             self.bg_rect = Rectangle(size=self.size, pos=self.pos)
@@ -927,7 +927,7 @@ class AboutScreen(Screen):
 class DonateScreen(Screen):
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
-        layout = BoxLayout(orientation='vertical', padding=50, spacing=30)
+        layout = BoxLayout(orientation='vertical', padding=[50, 90, 50, 50], spacing=30)
         with self.canvas.before:
             Color(0, 0, 0, 1)
             self.bg_rect = Rectangle(size=self.size, pos=self.pos)
@@ -995,7 +995,7 @@ class SettingsScreen(Screen):
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
         self.scroll = ScrollView(size_hint=(1, 1), do_scroll_x=False)
-        self.layout = BoxLayout(orientation='vertical', padding=50, spacing=30, size_hint_y=None)
+        self.layout = BoxLayout(orientation='vertical', padding=[50, 90, 50, 50], spacing=30, size_hint_y=None)
         self.layout.bind(minimum_height=self.layout.setter('height'))
 
         with self.canvas.before:
@@ -1269,7 +1269,7 @@ class PaletteScreen(Screen):
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
         self.scroll = ScrollView(size_hint=(1, 1), do_scroll_x=False)
-        self.layout = BoxLayout(orientation='vertical', padding=50, spacing=30, size_hint_y=None)
+        self.layout = BoxLayout(orientation='vertical', padding=[50, 90, 50, 50], spacing=30, size_hint_y=None)
         self.layout.bind(minimum_height=self.layout.setter('height'))
 
         with self.canvas.before:
@@ -1438,7 +1438,7 @@ class GameScreen(Screen):
 class CheatsScreen(Screen):
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
-        layout = BoxLayout(orientation='vertical', padding=50, spacing=30)
+        layout = BoxLayout(orientation='vertical', padding=[50, 90, 50, 50], spacing=30)
         with self.canvas.before:
             Color(0, 0, 0, 1)
             self.bg_rect = Rectangle(size=self.size, pos=self.pos)
@@ -1703,7 +1703,7 @@ class ProductionCardScreen(Screen):
 
     def _hold(self, dt):
         fade_out = Animation(opacity=0, duration=1.0)
-        fade_out.bind(on_complete=lambda *a: setattr(self.manager, 'current', 'menu'))
+        fade_out.bind(on_complete=lambda *a: setattr(self.manager, 'current', 'splash'))
         fade_out.start(self.layout)
 
 
@@ -1730,7 +1730,7 @@ class RootWidget(FloatLayout):
             self.sm.add_widget(FlavorEditorScreen(name='flavoredit'))
         if ImportScreen:
             self.sm.add_widget(ImportScreen(name='import'))
-        self.sm.current = 'splash'
+        self.sm.current = 'productioncard'
         self.add_widget(self.sm)
 
         self.crt_overlay = CRTOverlay()
