@@ -108,7 +108,7 @@ def verify_gates(case: Case) -> list:
     try:
         assert_all_invariants(case)
         results.append({"gate": "invariants", "ok": True, "error": None})
-    except AssertionError as e:
+    except Exception as e:
         results.append({"gate": "invariants", "ok": False, "error": str(e)})
 
     bf = verify_unique_bruteforce(case)
