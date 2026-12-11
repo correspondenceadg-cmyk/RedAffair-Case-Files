@@ -1,6 +1,6 @@
 [project]
 name = "redaffair-case-files"
-version = "0.3.53"
+version = "0.3.54"
 description = "A text-based adventure and detective game written in Python"
 readme = "README.md"
 requires-python = ">=3.13"
@@ -53,8 +53,8 @@ python_version = "3.13.8"
 
 [tool.kivy-school.android]
 package_name = "ws.tilda.sentryprotocol.redaffaircasefiles"
-version_name = "0.3.53"
-version_code = 353
+version_name = "0.3.54"
+version_code = 354
 icon = "RAlogos.png"
 presplash = "presplash.png"
 presplash_color = "#000000"
@@ -87,3 +87,6 @@ bundle_id = "org.example.redaffaircasefiles"
 minimum_deployment = "11.5"
 info_plist = {}
 entitlements = {}
+
+[tool.uv.pip]
+extra-index-url = ["https://pypi.kivyschool.com/simple"]
