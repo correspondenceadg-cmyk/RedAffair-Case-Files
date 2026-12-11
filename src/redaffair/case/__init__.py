@@ -312,7 +312,7 @@ def resolve_suspect(name: str, aliases: Dict[str, str]) -> Optional[str]:
 
 def assert_all_invariants(case: Case):
     assert case.case_id
-    assert case.killer_key in case.suspects
+    assert case.killer_key and case.killer_key in case.suspects, "killer not set"
 
     killer = case.suspects[case.killer_key]
     killer_hits = 0
