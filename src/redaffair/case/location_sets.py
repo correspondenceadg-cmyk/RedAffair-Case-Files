@@ -35,3 +35,37 @@ LOCATION_SETS = {
         "tags": ["blood", "cash", "weapon", "paper", "digital", "chemical", "cloth", "tool", "food", "drug", "personal", "vehicle"]
     }
 }
+
+SPOTS = [
+    "floor", "wall", "desk", "shelf", "drawer", "cabinet", "corner", "center",
+    "behind_door", "under", "on_top", "hidden_panel", "container", "light_fixture", "vent",
+]
+
+DEFAULT_TAGS = [
+    "blood", "cash", "weapon", "paper", "digital", "chemical",
+    "cloth", "tool", "food", "drug", "personal", "vehicle",
+]
+
+def rooms_for(location_set):
+    entry = LOCATION_SETS.get(location_set)
+    if entry:
+        return list(entry["rooms"])
+    out = []
+    for entry in LOCATION_SETS.values():
+        for room in entry.get("rooms", []):
+            if room not in out:
+                out.append(room)
+    return out
+
+def tags_for(location_set):
+    entry = LOCATION_SETS.get(location_set)
+    if entry:
+        return list(entry["tags"])
+    return list(DEFAULT_TAGS)
+
+def spots_for(location_set):
+    entry = LOCATION_SETS.get(location_set)
+    if entry and entry.get("spots"):
+        return list(entry["spots"])
+    return list(SPOTS)
+

@@ -1642,91 +1642,207 @@ class SoundTestScreen(Screen):
 class FontPreviewScreen(Screen):
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
-        layout = BoxLayout(orientation='vertical', padding=20, spacing=12)
+        self.scroll = ScrollView(size_hint=(1, 1), do_scroll_x=False)
+        self.layout = BoxLayout(orientation='vertical', padding=[20, 96, 20, 20], spacing=10, size_hint_y=None)
+        self.layout.bind(minimum_height=self.layout.setter('height'))
         with self.canvas.before:
             Color(0, 0, 0, 1)
             self.bg_rect = Rectangle(size=self.size, pos=self.pos)
         self.bind(size=self._update_bg, pos=self._update_bg)
 
         title = Label(text='FONT PREVIEW', font_name=FONT_PATH_LOGO, font_size='26sp',
-                      color=(1, 0, 0, 1), size_hint_y=None, height=60)
-        layout.add_widget(title)
+                      color=(1, 0, 0, 1), size_hint_y=None, height=56)
+        self.layout.add_widget(title)
 
-        self.selector = Spinner(text='Select Font', values=[label for label, _ in PREVIEW_FONTS],
-                                size_hint_y=None, height=60)
+        self.selector = Spinner(text='Veteran Typewriter', values=[label for label, _ in PREVIEW_FONTS],
+                                font_size='16sp', size_hint_y=None, height=56)
         self.selector.bind(text=self._on_font)
-        layout.add_widget(self.selector)
+        self.layout.add_widget(self.selector)
 
-        self.size_slider = Slider(min=8, max=72, value=24, size_hint_y=None, height=60)
+        self.size_slider = Slider(min=8, max=72, value=24, size_hint_y=None, height=48)
         self.size_slider.bind(value=self._on_size)
-        layout.add_widget(self.size_slider)
+        self.layout.add_widget(self.size_slider)
 
-        self.size_label = Label(text='24sp', font_size='16sp', color=(1, 1, 1, 1),
-                                size_hint_y=None, height=30)
-        layout.add_widget(self.size_label)
+        self.layout.add_widget(Label(text='COLOR', font_name=FONT_PATH, font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        self.r_slider = Slider(min=0, max=1, value=1, size_hint_y=None, height=40)
+        self.g_slider = Slider(min=0, max=1, value=0, size_hint_y=None, height=40)
+        self.b_slider = Slider(min=0, max=1, value=0, size_hint_y=None, height=40)
+        for s in (self.r_slider, self.g_slider, self.b_slider):
+            s.bind(value=self._on_color)
+        self.layout.add_widget(self.r_slider)
+        self.layout.add_widget(self.g_slider)
+        self.layout.add_widget(self.b_slider)
 
-        self.sample = Label(text=FONT_PREVIEW_SAMPLE, font_name='Roboto', font_size='24sp',
-                            color=(0.95, 0.93, 0.86, 1), halign='left', valign='top',
-                            size_hint_y=None, height=400)
+        self.values_label = Label(text='', font_name=FONT_PATH, font_size='14sp',
+                                  color=(0.8, 0.8, 0.8, 1), size_hint_y=None, height=30)
+        self.layout.add_widget(self.values_label)
+
+        self.game_box = BoxLayout(orientation='vertical', size_hint_y=None, height=300, padding=[12, 12, 12, 12])
+        with self.game_box.canvas.before:
+            Color(0.02, 0.02, 0.02, 1)
+            self.game_box_bg = Rectangle(size=self.game_box.size, pos=self.game_box.pos)
+        self.game_box.bind(size=self._update_game_box_bg, pos=self._update_game_box_bg)
+        self.sample = Label(text=FONT_PREVIEW_SAMPLE, font_name=FONT_PATH, font_size='24sp',
+                            color=(1, 0, 0, 1), halign='left', valign='top')
         self.sample.bind(size=lambda inst, size: setattr(inst, 'text_size', (size[0], None)))
-        layout.add_widget(self.sample)
+        self.game_box.add_widget(self.sample)
+        self.layout.add_widget(self.game_box)
 
         back = Button(text='Back', font_size='24sp', background_color=(0.2, 0, 0, 1),
-                      color=(1, 1, 1, 1), size_hint=(1, None), height=100)
+                      color=(1, 1, 1, 1), size_hint_y=None, height=100)
         back.bind(on_press=self.go_back)
-        layout.add_widget(back)
+        self.layout.add_widget(back)
 
-        self.add_widget(layout)
+        self.scroll.add_widget(self.layout)
+        self.add_widget(self.scroll)
+        self._on_font(self.selector, self.selector.text)
+        self._on_size(self.size_slider, self.size_slider.value)
+        self._on_color(None, 0)
 
     def _update_bg(self, instance, value):
         self.bg_rect.size = instance.size
         self.bg_rect.pos = instance.pos
+
+    def _update_game_box_bg(self, instance, value):
+        self.game_box_bg.size = instance.size
+        self.game_box_bg.pos = instance.pos
+
+    def _hex_color(self, color):
+        r, g, b, a = color
+        return f"#{int(r*255):02X}{int(g*255):02X}{int(b*255):02X}"
 
     def _on_font(self, spinner, text):
         for label, path in PREVIEW_FONTS:
             if label == text:
                 self.sample.font_name = path if os.path.exists(path) else 'Roboto'
+                self._refresh_values()
                 return
 
     def _on_size(self, slider, value):
         self.sample.font_size = f'{int(value)}sp'
-        self.size_label.text = f'{int(value)}sp'
+        self._refresh_values()
+
+    def _on_color(self, slider, value):
+        color = (self.r_slider.value, self.g_slider.value, self.b_slider.value, 1)
+        self.sample.color = color
+        self._refresh_values()
+
+    def _refresh_values(self):
+        color = (self.r_slider.value, self.g_slider.value, self.b_slider.value, 1)
+        self.values_label.text = f"{self.selector.text} | {int(self.size_slider.value)}sp | {self._hex_color(color)} | rgba({color[0]:.2f},{color[1]:.2f},{color[2]:.2f},1)"
 
     def go_back(self, instance):
         self.manager.current = 'cheats'
 
-
 class ProductionCardScreen(Screen):
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
-        self.layout = BoxLayout(orientation='vertical', padding=40, spacing=20)
+        self._played = False
+        self.scroll = ScrollView(size_hint=(1, 1), do_scroll_x=False)
+        self.layout = BoxLayout(orientation='vertical', padding=40, spacing=18, size_hint_y=None)
+        self.layout.bind(minimum_height=self.layout.setter('height'))
         with self.layout.canvas.before:
             Color(0, 0, 0, 1)
             self.bg_rect = Rectangle(size=self.layout.size, pos=self.layout.pos)
         self.layout.bind(size=self._update_bg, pos=self._update_bg)
 
-        self.title = Label(text='SiliCast\nGames', font_name=FONT_PATH_LOGO, font_size='46sp',
-                           color=(1, 1, 1, 1), halign='center', valign='middle')
-        self.title.bind(size=lambda inst, size: setattr(inst, 'text_size', (size[0], None)))
-        self.layout.add_widget(self.title)
+        self.title_label = Label(text='SiliCast\nGames', font_name=FONT_PATH_LOGO if os.path.exists(FONT_PATH_LOGO) else 'Roboto',
+                                 font_size='46sp', color=(1, 1, 1, 1), halign='center', valign='middle', size_hint_y=None, height=180)
+        self.title_label.bind(size=lambda inst, size: setattr(inst, 'text_size', (size[0], None)))
+        self.layout.add_widget(self.title_label)
 
         catgirl = asset_path('fonts/catgirl_system.ttf')
-        self.glyph = Label(text='n', font_name=catgirl if os.path.exists(catgirl) else 'Roboto',
-                           font_size='96sp', color=(1, 1, 1, 1), halign='center')
-        self.layout.add_widget(self.glyph)
+        self.glyph_label = Label(text='n', font_name=catgirl if os.path.exists(catgirl) else 'Roboto',
+                                 font_size='96sp', color=(1, 1, 1, 1), halign='center', size_hint_y=None, height=140)
+        self.layout.add_widget(self.glyph_label)
 
         rights = asset_path('fonts/mybleedingscars_tt.ttf')
-        self.rights = Label(text='All Rights Reserved', font_name=rights if os.path.exists(rights) else 'Roboto',
-                            font_size='16sp', color=(1, 1, 1, 1), halign='center', valign='bottom')
-        self.layout.add_widget(self.rights)
+        self.rights_label = Label(text='All Rights Reserved', font_name=rights if os.path.exists(rights) else 'Roboto',
+                                  font_size='16sp', color=(1, 1, 1, 1), halign='center', valign='bottom', size_hint_y=None, height=60)
+        self.layout.add_widget(self.rights_label)
 
-        self.add_widget(self.layout)
+        self.targets = {
+            'TITLE': {'font': FONT_PATH_LOGO, 'size': 46, 'color': (1, 1, 1, 1), 'label': self.title_label},
+            'GLYPH': {'font': catgirl, 'size': 96, 'color': (1, 1, 1, 1), 'label': self.glyph_label},
+            'RIGHTS': {'font': rights, 'size': 16, 'color': (1, 1, 1, 1), 'label': self.rights_label},
+        }
+        self.current_target = 'TITLE'
+
+        self.layout.add_widget(Label(text='PRODUCTION CARD CONTROLS', font_name=FONT_PATH, font_size='18sp', color=(1, 0, 0, 1), size_hint_y=None, height=40))
+        self.target_spinner = Spinner(text='TITLE', values=['TITLE', 'GLYPH', 'RIGHTS'], font_size='16sp', size_hint_y=None, height=56)
+        self.target_spinner.bind(text=self._select_target)
+        self.layout.add_widget(self.target_spinner)
+
+        self.layout.add_widget(Label(text='SIZE', font_name=FONT_PATH, font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        self.size_slider = Slider(min=8, max=160, value=46, size_hint_y=None, height=48)
+        self.size_slider.bind(value=self._on_size)
+        self.layout.add_widget(self.size_slider)
+
+        self.layout.add_widget(Label(text='COLOR', font_name=FONT_PATH, font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        self.r_slider = Slider(min=0, max=1, value=1, size_hint_y=None, height=40)
+        self.g_slider = Slider(min=0, max=1, value=1, size_hint_y=None, height=40)
+        self.b_slider = Slider(min=0, max=1, value=1, size_hint_y=None, height=40)
+        for s in (self.r_slider, self.g_slider, self.b_slider):
+            s.bind(value=self._on_color)
+        self.layout.add_widget(self.r_slider)
+        self.layout.add_widget(self.g_slider)
+        self.layout.add_widget(self.b_slider)
+
+        self.values_label = Label(text='', font_name=FONT_PATH, font_size='14sp',
+                                  color=(0.8, 0.8, 0.8, 1), halign='left', valign='top', size_hint_y=None, height=96)
+        self.values_label.bind(size=lambda inst, size: setattr(inst, 'text_size', (size[0], None)))
+        self.layout.add_widget(self.values_label)
+
+        back = Button(text='Back', font_size='24sp', background_color=(0.2, 0, 0, 1),
+                      color=(1, 1, 1, 1), size_hint_y=None, height=100)
+        back.bind(on_press=self.go_back)
+        self.layout.add_widget(back)
+
+        self.scroll.add_widget(self.layout)
+        self.add_widget(self.scroll)
+        self._refresh_values()
 
     def _update_bg(self, instance, value):
         self.bg_rect.size = instance.size
         self.bg_rect.pos = instance.pos
 
+    def _hex_color(self, color):
+        r, g, b, a = color
+        return f"#{int(r*255):02X}{int(g*255):02X}{int(b*255):02X}"
+
+    def _select_target(self, spinner, text):
+        self.current_target = text
+        t = self.targets[text]
+        self.size_slider.value = t['size']
+        self.r_slider.value = t['color'][0]
+        self.g_slider.value = t['color'][1]
+        self.b_slider.value = t['color'][2]
+
+    def _on_size(self, slider, value):
+        t = self.targets[self.current_target]
+        t['size'] = int(value)
+        t['label'].font_size = f"{int(value)}sp"
+        self._refresh_values()
+
+    def _on_color(self, slider, value):
+        t = self.targets[self.current_target]
+        color = (self.r_slider.value, self.g_slider.value, self.b_slider.value, 1)
+        t['color'] = color
+        t['label'].color = color
+        self._refresh_values()
+
+    def _refresh_values(self):
+        lines = []
+        for name in ('TITLE', 'GLYPH', 'RIGHTS'):
+            t = self.targets[name]
+            c = t['color']
+            lines.append(f"{name:7s} {t['size']:>3d}sp  {self._hex_color(c)}  ({c[0]:.2f},{c[1]:.2f},{c[2]:.2f},1)")
+        self.values_label.text = "\n".join(lines)
+
     def on_enter(self):
+        if self._played:
+            return
+        self._played = True
         self.layout.opacity = 0
         fade_in = Animation(opacity=1, duration=1.0)
         fade_in.bind(on_complete=lambda *a: Clock.schedule_once(self._hold, 4))
@@ -1737,8 +1853,8 @@ class ProductionCardScreen(Screen):
         fade_out.bind(on_complete=lambda *a: setattr(self.manager, 'current', 'splash'))
         fade_out.start(self.layout)
 
-
-
+    def go_back(self, instance):
+        self.manager.current = 'cheats'
 
 class AsciiPreviewScreen(Screen):
     ART = ['death', 'win', 'escape']

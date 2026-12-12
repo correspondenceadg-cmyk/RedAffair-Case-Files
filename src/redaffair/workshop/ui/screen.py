@@ -14,6 +14,7 @@ from kivy.uix.togglebutton import ToggleButton
 from kivy.graphics import Color, Rectangle
 
 from ...case import load_case, Case, Suspect, Victim, InvestigationItem, CoercionRule, SpecialEvent, DialogueNode
+from ...case.location_sets import rooms_for, tags_for, spots_for
 from ..verifier import verify_gates, validate_import
 
 
@@ -324,11 +325,58 @@ class CastEditorPanel(BoxLayout):
         self._load_selected()
 
 
+class MultiSelectField(BoxLayout):
+    def __init__(self, title, options, **kwargs):
+        super().__init__(orientation='vertical', spacing=4, size_hint_y=None, height=120, **kwargs)
+        self.options = list(options)
+        self.values = []
+        self.add_widget(Label(text=title, font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        row = BoxLayout(orientation='horizontal', spacing=4, size_hint_y=None, height=48)
+        self.spinner = Spinner(text=self.options[0] if self.options else '', values=self.options, font_name=_font(), font_size='16sp', size_hint_y=None, height=48)
+        row.add_widget(self.spinner)
+        add_btn = Button(text='[+]', font_name=_font(), font_size='16sp', size_hint_x=None, width=60, background_color=(0.2, 0, 0, 1), color=(1, 1, 1, 1))
+        add_btn.bind(on_press=self._add)
+        row.add_widget(add_btn)
+        self.add_widget(row)
+        bottom = BoxLayout(orientation='horizontal', spacing=4, size_hint_y=None, height=40)
+        self.label = Label(text='(none)', font_name=_font(), font_size='13sp', color=(0.8, 0.8, 0.8, 1), halign='left', valign='middle')
+        self.label.bind(size=lambda inst, size: setattr(inst, 'text_size', (size[0], None)))
+        bottom.add_widget(self.label)
+        clear_btn = Button(text='CLEAR', font_name=_font(), font_size='14sp', size_hint_x=None, width=90, background_color=(0.2, 0, 0, 1), color=(1, 0, 0, 1))
+        clear_btn.bind(on_press=self._clear)
+        bottom.add_widget(clear_btn)
+        self.add_widget(bottom)
+
+    def set_values(self, vals):
+        self.values = []
+        for v in vals:
+            if v and v not in self.values:
+                self.values.append(v)
+        self._refresh()
+
+    def _refresh(self):
+        self.label.text = ", ".join(self.values) if self.values else "(none)"
+
+    def _add(self, instance):
+        val = self.spinner.text
+        if val and val not in self.values:
+            self.values.append(val)
+            self._refresh()
+
+    def _clear(self, instance):
+        self.values = []
+        self._refresh()
+
+
 class EvidenceEditorPanel(BoxLayout):
     def __init__(self, case, **kwargs):
         super().__init__(orientation='horizontal', spacing=8, **kwargs)
         self.case = case
         self.selected_id = next(iter(case.items)) if case.items else None
+        self._rooms = rooms_for(case.location_set)
+        self._tags = tags_for(case.location_set) or ['Custom']
+        self._spots = spots_for(case.location_set) or ['']
+        self._suspect_names = list(dict.fromkeys([s.name for s in case.suspects.values()] + ['Unknown']))
 
         left = BoxLayout(orientation='vertical', size_hint_x=0.34, spacing=6)
         header = BoxLayout(orientation='horizontal', size_hint_y=None, height=48)
@@ -345,17 +393,21 @@ class EvidenceEditorPanel(BoxLayout):
         scroll.add_widget(self.list_box)
         left.add_widget(scroll)
 
-        right = BoxLayout(orientation='vertical', spacing=6, padding=[10, 0, 0, 0])
+        right = BoxLayout(orientation='vertical', spacing=6, padding=[10, 0, 0, 0], size_hint_y=None)
+        right.bind(minimum_height=right.setter('height'))
+        right_scroll = ScrollView(size_hint=(1, 1))
+        right_scroll.add_widget(right)
+
         self.id_label = Label(text='-', font_name=_font(), font_size='14sp', color=(0.8, 0.8, 0.8, 1), size_hint_y=None, height=24)
         self.display_input = TextInput(font_name=_font(), font_size='16sp', multiline=False, size_hint_y=None, height=48)
         self.type_spinner = Spinner(text='evidence', values=['evidence', 'clue'], font_name=_font(), font_size='16sp', size_hint_y=None, height=48)
-        self.category_input = TextInput(font_name=_font(), font_size='16sp', multiline=False, size_hint_y=None, height=48)
+        self.category_spinner = Spinner(text=self._tags[0], values=self._tags, font_name=_font(), font_size='16sp', size_hint_y=None, height=48)
         self.prose_input = TextInput(font_name=_font(), font_size='16sp', multiline=True, size_hint_y=None, height=120)
-        self.room_input = TextInput(font_name=_font(), font_size='16sp', multiline=False, size_hint_y=None, height=48)
-        self.spot_input = TextInput(font_name=_font(), font_size='16sp', multiline=False, size_hint_y=None, height=48)
+        self.room_spinner = Spinner(text=self._rooms[0] if self._rooms else '', values=self._rooms, font_name=_font(), font_size='16sp', size_hint_y=None, height=48)
+        self.spot_spinner = Spinner(text=self._spots[0] if self._spots else '', values=self._spots, font_name=_font(), font_size='16sp', size_hint_y=None, height=48)
         self.acquisition_spinner = Spinner(text='examine', values=['search', 'examine', 'take', 'body_search', 'coercion', 'container_open'], font_name=_font(), font_size='16sp', size_hint_y=None, height=48)
-        self.implicates_input = TextInput(font_name=_font(), font_size='16sp', multiline=False, size_hint_y=None, height=48)
-        self.exonerates_input = TextInput(font_name=_font(), font_size='16sp', multiline=False, size_hint_y=None, height=48)
+        self.implicates_field = MultiSelectField('IMPLICATES', options=self._suspect_names)
+        self.exonerates_field = MultiSelectField('EXONERATES', options=self._suspect_names)
         self.misleading_toggle = ToggleButton(text='MISLEADING: FALSE', font_name=_font(), font_size='16sp', background_color=(0.1, 0.1, 0.1, 1), color=(0.95, 0.93, 0.86, 1), size_hint_y=None, height=48)
 
         right.add_widget(Label(text='ITEM ID', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
@@ -365,19 +417,17 @@ class EvidenceEditorPanel(BoxLayout):
         right.add_widget(Label(text='TYPE', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
         right.add_widget(self.type_spinner)
         right.add_widget(Label(text='CATEGORY', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
-        right.add_widget(self.category_input)
+        right.add_widget(self.category_spinner)
         right.add_widget(Label(text='PROSE', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
         right.add_widget(self.prose_input)
         right.add_widget(Label(text='ROOM', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
-        right.add_widget(self.room_input)
+        right.add_widget(self.room_spinner)
         right.add_widget(Label(text='SPOT', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
-        right.add_widget(self.spot_input)
+        right.add_widget(self.spot_spinner)
         right.add_widget(Label(text='ACQUISITION', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
         right.add_widget(self.acquisition_spinner)
-        right.add_widget(Label(text='IMPLICATES (COMMA SEPARATED)', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
-        right.add_widget(self.implicates_input)
-        right.add_widget(Label(text='EXONERATES (COMMA SEPARATED)', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
-        right.add_widget(self.exonerates_input)
+        right.add_widget(self.implicates_field)
+        right.add_widget(self.exonerates_field)
         right.add_widget(Label(text='MISLEADING', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
         right.add_widget(self.misleading_toggle)
 
@@ -390,7 +440,7 @@ class EvidenceEditorPanel(BoxLayout):
         right.add_widget(delete_btn)
 
         self.add_widget(left)
-        self.add_widget(right)
+        self.add_widget(right_scroll)
         self._refresh_list()
         self._load_selected()
 
@@ -416,13 +466,24 @@ class EvidenceEditorPanel(BoxLayout):
         self.id_label.text = item.item_id
         self.display_input.text = item.display_name
         self.type_spinner.text = item.item_type
-        self.category_input.text = item.category
+        if item.category in self.category_spinner.values:
+            self.category_spinner.text = item.category
         self.prose_input.text = item.prose
-        self.room_input.text = item.room
-        self.spot_input.text = item.spot
+        if item.room in self.room_spinner.values:
+            self.room_spinner.text = item.room
+        elif self.room_spinner.values:
+            self.room_spinner.text = self.room_spinner.values[0]
+        else:
+            self.room_spinner.text = ''
+        if item.spot in self.spot_spinner.values:
+            self.spot_spinner.text = item.spot
+        elif self.spot_spinner.values:
+            self.spot_spinner.text = self.spot_spinner.values[0]
+        else:
+            self.spot_spinner.text = ''
         self.acquisition_spinner.text = item.acquisition
-        self.implicates_input.text = ", ".join(item.implicates)
-        self.exonerates_input.text = ", ".join(item.exonerates)
+        self.implicates_field.set_values(item.implicates)
+        self.exonerates_field.set_values(item.exonerates)
         self.misleading_toggle.state = 'down' if item.misleading else 'normal'
         self.misleading_toggle.text = 'MISLEADING: TRUE' if item.misleading else 'MISLEADING: FALSE'
 
@@ -434,15 +495,21 @@ class EvidenceEditorPanel(BoxLayout):
         new_type = self.type_spinner.text.strip().lower()
         if new_type in ("evidence", "clue"):
             item.item_type = new_type
-        item.category = self.category_input.text.strip()
+        item.category = self.category_spinner.text
         item.prose = self.prose_input.text.strip()
-        item.room = self.room_input.text.strip()
-        item.spot = self.spot_input.text.strip()
+        item.room = self.room_spinner.text
+        item.spot = self.spot_spinner.text
         new_acq = self.acquisition_spinner.text.strip().lower()
         if new_acq in ("search", "examine", "take", "body_search", "coercion", "container_open"):
             item.acquisition = new_acq
-        item.implicates = [t.strip() for t in self.implicates_input.text.split(',') if t.strip()]
-        item.exonerates = [t.strip() for t in self.exonerates_input.text.split(',') if t.strip()]
+        if item.item_type == 'clue':
+            item.implicates = []
+            item.exonerates = []
+            self.implicates_field.set_values([])
+            self.exonerates_field.set_values([])
+        else:
+            item.implicates = list(self.implicates_field.values)
+            item.exonerates = list(self.exonerates_field.values)
         item.misleading = self.misleading_toggle.state == 'down'
         self._refresh_list()
 
@@ -463,7 +530,6 @@ class EvidenceEditorPanel(BoxLayout):
         self.selected_id = next(iter(self.case.items)) if self.case.items else None
         self._refresh_list()
         self._load_selected()
-
 
 class CoercionEditorPanel(BoxLayout):
     TRIGGERS = ['FIGHT', 'INTIMIDATE', 'BRIBE', 'PERSUADE', 'DECEIVE']
@@ -858,7 +924,7 @@ class ImportPanel(BoxLayout):
 
 class NotepadPanel(BoxLayout):
     def __init__(self, case, **kwargs):
-        super().__init__(orientation='vertical', spacing=8, padding=[10, 0, 0, 0], **kwargs)
+        super().__init__(orientation='vertical', spacing=8, padding=[10, 120, 0, 0], **kwargs)
         self.case = case
         box = BoxLayout(orientation='vertical', spacing=6, size_hint_y=None)
         box.bind(minimum_height=box.setter('height'))
