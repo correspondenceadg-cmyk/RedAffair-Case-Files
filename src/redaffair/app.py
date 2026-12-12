@@ -1550,7 +1550,7 @@ class CheatsScreen(Screen):
 class SoundTestScreen(Screen):
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
-        self.layout = BoxLayout(orientation='vertical', padding=20, spacing=20)
+        self.layout = BoxLayout(orientation='vertical', padding=[20, 20 + _top_gap(), 20, 20], spacing=20)
         with self.canvas.before:
             Color(0,0,0,1)
             self.bg_rect = Rectangle(size=self.size, pos=self.pos)
@@ -1745,7 +1745,7 @@ class ProductionCardScreen(Screen):
         super().__init__(**kwargs)
         self._played = False
         self.scroll = ScrollView(size_hint=(1, 1), do_scroll_x=False)
-        self.layout = BoxLayout(orientation='vertical', padding=40, spacing=18, size_hint_y=None)
+        self.layout = BoxLayout(orientation='vertical', padding=[40, 40 + _top_gap(), 40, 40], spacing=18, size_hint_y=None)
         self.layout.bind(minimum_height=self.layout.setter('height'))
         with self.layout.canvas.before:
             Color(0, 0, 0, 1)
