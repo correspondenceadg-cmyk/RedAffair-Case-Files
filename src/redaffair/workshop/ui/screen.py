@@ -12,9 +12,10 @@ from kivy.uix.scrollview import ScrollView
 from kivy.uix.spinner import Spinner
 from kivy.uix.togglebutton import ToggleButton
 from kivy.graphics import Color, Rectangle
+from kivy.core.window import Window
 
 from ...case import load_case, Case, Suspect, Victim, InvestigationItem, CoercionRule, SpecialEvent, DialogueNode
-from ...case.location_sets import rooms_for, tags_for, spots_for
+from ...case.location_sets import rooms_for, tags_for, areas_for, objects_for, SPOT_TYPES
 from ..verifier import verify_gates, validate_import
 
 
@@ -23,6 +24,12 @@ FONT_PATH = str(Path(__file__).resolve().parents[2] / 'fonts' / 'veteran_typewri
 
 def _font():
     return FONT_PATH if Path(FONT_PATH).exists() else 'Roboto'
+
+def _top_gap():
+    try:
+        return int(Window.height * 0.03)
+    except Exception:
+        return 24
 
 
 class WorkshopScreen(Screen):
@@ -81,7 +88,7 @@ class WorkshopScreen(Screen):
                                        color=(0.6, 0.6, 0.6, 1), size_hint_y=None, height=36)
         rail.add_widget(self.rail_status_label)
 
-        self.content = BoxLayout(orientation='vertical', padding=[24, 80, 24, 18], spacing=10)
+        self.content = BoxLayout(orientation='vertical', padding=[24, 80 + _top_gap(), 24, 18], spacing=10)
         root.add_widget(rail)
         root.add_widget(self.content)
         self.add_widget(root)
@@ -375,7 +382,6 @@ class EvidenceEditorPanel(BoxLayout):
         self.selected_id = next(iter(case.items)) if case.items else None
         self._rooms = rooms_for(case.location_set)
         self._tags = tags_for(case.location_set) or ['Custom']
-        self._spots = spots_for(case.location_set) or ['']
         self._suspect_names = list(dict.fromkeys([s.name for s in case.suspects.values()] + ['Unknown']))
 
         left = BoxLayout(orientation='vertical', size_hint_x=0.34, spacing=6)
@@ -404,11 +410,15 @@ class EvidenceEditorPanel(BoxLayout):
         self.category_spinner = Spinner(text=self._tags[0], values=self._tags, font_name=_font(), font_size='16sp', size_hint_y=None, height=48)
         self.prose_input = TextInput(font_name=_font(), font_size='16sp', multiline=True, size_hint_y=None, height=120)
         self.room_spinner = Spinner(text=self._rooms[0] if self._rooms else '', values=self._rooms, font_name=_font(), font_size='16sp', size_hint_y=None, height=48)
-        self.spot_spinner = Spinner(text=self._spots[0] if self._spots else '', values=self._spots, font_name=_font(), font_size='16sp', size_hint_y=None, height=48)
+        self.spot_type_spinner = Spinner(text='object', values=SPOT_TYPES, font_name=_font(), font_size='16sp', size_hint_y=None, height=48)
+        self.spot_spinner = Spinner(text='', values=[''], font_name=_font(), font_size='16sp', size_hint_y=None, height=48)
         self.acquisition_spinner = Spinner(text='examine', values=['search', 'examine', 'take', 'body_search', 'coercion', 'container_open'], font_name=_font(), font_size='16sp', size_hint_y=None, height=48)
         self.implicates_field = MultiSelectField('IMPLICATES', options=self._suspect_names)
         self.exonerates_field = MultiSelectField('EXONERATES', options=self._suspect_names)
         self.misleading_toggle = ToggleButton(text='MISLEADING: FALSE', font_name=_font(), font_size='16sp', background_color=(0.1, 0.1, 0.1, 1), color=(0.95, 0.93, 0.86, 1), size_hint_y=None, height=48)
+
+        self.room_spinner.bind(text=self._on_room)
+        self.spot_type_spinner.bind(text=self._on_spot_type)
 
         right.add_widget(Label(text='ITEM ID', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
         right.add_widget(self.id_label)
@@ -422,6 +432,8 @@ class EvidenceEditorPanel(BoxLayout):
         right.add_widget(self.prose_input)
         right.add_widget(Label(text='ROOM', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
         right.add_widget(self.room_spinner)
+        right.add_widget(Label(text='SPOT TYPE', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        right.add_widget(self.spot_type_spinner)
         right.add_widget(Label(text='SPOT', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
         right.add_widget(self.spot_spinner)
         right.add_widget(Label(text='ACQUISITION', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
@@ -443,6 +455,29 @@ class EvidenceEditorPanel(BoxLayout):
         self.add_widget(right_scroll)
         self._refresh_list()
         self._load_selected()
+
+    def _on_room(self, spinner, text):
+        self._refresh_spots()
+
+    def _on_spot_type(self, spinner, text):
+        self._refresh_spots()
+
+    def _refresh_spots(self):
+        room = self.room_spinner.text
+        st = self.spot_type_spinner.text
+        if st == 'character':
+            opts = [s.name for s in self.case.suspects.values()]
+        elif st == 'object':
+            opts = objects_for(room)
+        elif st == 'area':
+            opts = areas_for(room)
+        else:
+            opts = []
+        if not opts:
+            opts = ['']
+        self.spot_spinner.values = opts
+        if self.spot_spinner.text not in opts:
+            self.spot_spinner.text = opts[0]
 
     def _refresh_list(self):
         self.list_box.clear_widgets()
@@ -469,12 +504,17 @@ class EvidenceEditorPanel(BoxLayout):
         if item.category in self.category_spinner.values:
             self.category_spinner.text = item.category
         self.prose_input.text = item.prose
+        if item.spot_type in SPOT_TYPES:
+            self.spot_type_spinner.text = item.spot_type
+        else:
+            self.spot_type_spinner.text = 'object'
         if item.room in self.room_spinner.values:
             self.room_spinner.text = item.room
         elif self.room_spinner.values:
             self.room_spinner.text = self.room_spinner.values[0]
         else:
             self.room_spinner.text = ''
+        self._refresh_spots()
         if item.spot in self.spot_spinner.values:
             self.spot_spinner.text = item.spot
         elif self.spot_spinner.values:
@@ -498,6 +538,7 @@ class EvidenceEditorPanel(BoxLayout):
         item.category = self.category_spinner.text
         item.prose = self.prose_input.text.strip()
         item.room = self.room_spinner.text
+        item.spot_type = self.spot_type_spinner.text
         item.spot = self.spot_spinner.text
         new_acq = self.acquisition_spinner.text.strip().lower()
         if new_acq in ("search", "examine", "take", "body_search", "coercion", "container_open"):
@@ -924,39 +965,44 @@ class ImportPanel(BoxLayout):
 
 class NotepadPanel(BoxLayout):
     def __init__(self, case, **kwargs):
-        super().__init__(orientation='vertical', spacing=8, padding=[10, 120, 0, 0], **kwargs)
+        super().__init__(orientation='vertical', spacing=8, padding=[16, 0, 16, 16], **kwargs)
         self.case = case
-        box = BoxLayout(orientation='vertical', spacing=6, size_hint_y=None)
-        box.bind(minimum_height=box.setter('height'))
-        scroll = ScrollView(size_hint=(1, 1))
-        scroll.add_widget(box)
+        scroll = ScrollView(size_hint=(1, 1), do_scroll_x=False)
         self.add_widget(scroll)
+        box = BoxLayout(orientation='vertical', spacing=6, size_hint_y=None, padding=[8, 8, 8, 8])
+        box.bind(minimum_height=box.setter('height'))
+        scroll.add_widget(box)
 
-        box.add_widget(Label(text='CLUES', font_name=_font(), font_size='16sp', color=(1, 0, 0, 1), size_hint_y=None, height=30))
+        def center(text, color, fs='16sp', height=30):
+            lbl = Label(text=text, font_name=_font(), font_size=fs, color=color, halign='center', valign='middle', size_hint_y=None, height=height)
+            lbl.bind(size=lambda inst, s: setattr(inst, 'text_size', (s[0], None)))
+            return lbl
+
+        box.add_widget(center('NOTEPAD', (1, 0, 0, 1), '20sp', 44))
+        box.add_widget(center('CLUES', (1, 0, 0, 1), '16sp', 30))
         clue_count = 0
         for item in case.items.values():
             if item.item_type == 'clue':
-                box.add_widget(Label(text=f"- {item.display_name}", font_name=_font(), font_size='14sp', color=(0.95, 0.93, 0.86, 1), size_hint_y=None, height=28))
+                box.add_widget(center(f"- {item.display_name}", (0.95, 0.93, 0.86, 1), '14sp', 28))
                 clue_count += 1
         if clue_count == 0:
-            box.add_widget(Label(text='No clues.', font_name=_font(), font_size='14sp', color=(0.5, 0.5, 0.5, 1), size_hint_y=None, height=28))
+            box.add_widget(center('No clues.', (0.5, 0.5, 0.5, 1), '14sp', 28))
 
-        box.add_widget(Label(text='EVIDENCE', font_name=_font(), font_size='16sp', color=(1, 0, 0, 1), size_hint_y=None, height=30))
+        box.add_widget(center('EVIDENCE', (1, 0, 0, 1), '16sp', 30))
         for suspect in case.suspects.values():
-            box.add_widget(Label(text=suspect.name, font_name=_font(), font_size='15sp', color=(1, 0, 0, 1), size_hint_y=None, height=28))
+            box.add_widget(center(suspect.name, (1, 0, 0, 1), '15sp', 28))
             ev_count = 0
             for item in case.items.values():
                 if item.item_type != 'evidence':
                     continue
                 if suspect.name in item.implicates:
-                    box.add_widget(Label(text=f"  - {item.display_name} [IMPLICATES]", font_name=_font(), font_size='14sp', color=(0.95, 0.93, 0.86, 1), size_hint_y=None, height=28))
+                    box.add_widget(center(f"  - {item.display_name} [IMPLICATES]", (0.95, 0.93, 0.86, 1), '14sp', 28))
                     ev_count += 1
                 elif suspect.name in item.exonerates:
-                    box.add_widget(Label(text=f"  - {item.display_name} [EXONERATES]", font_name=_font(), font_size='14sp', color=(0.95, 0.93, 0.86, 1), size_hint_y=None, height=28))
+                    box.add_widget(center(f"  - {item.display_name} [EXONERATES]", (0.95, 0.93, 0.86, 1), '14sp', 28))
                     ev_count += 1
             if ev_count == 0:
-                box.add_widget(Label(text='  (no evidence)', font_name=_font(), font_size='14sp', color=(0.5, 0.5, 0.5, 1), size_hint_y=None, height=28))
-
+                box.add_widget(center('  (no evidence)', (0.5, 0.5, 0.5, 1), '14sp', 28))
 
 class VerifyPanel(BoxLayout):
     def __init__(self, case, **kwargs):
