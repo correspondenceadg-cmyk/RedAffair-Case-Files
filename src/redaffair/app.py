@@ -820,12 +820,36 @@ class MenuScreen(Screen):
             app.music_started = True
         self.title_taps = 0
         self.title_label.bind(on_touch_down=self.on_title_touch)
+        self._maybe_show_tutorial()
 
     def on_title_touch(self, instance, touch):
         if instance.collide_point(*touch.pos):
             self.title_taps += 1
             if self.title_taps >= 5:
                 self.manager.current = 'cheats'
+
+    def _maybe_show_tutorial(self):
+        app = App.get_running_app()
+        flag = Path(app.user_data_dir) / 'tutorial_seen'
+        if flag.exists():
+            return
+        from kivy.uix.popup import Popup
+        box = BoxLayout(orientation='vertical', padding=20, spacing=12)
+        box.add_widget(Label(text='Welcome to the Case Workshop.\n\nTap a section on the left to edit it.\nVerify runs the six gates before you can publish.', font_size='16sp', halign='center'))
+        skip = Button(text='SKIP', font_size='18sp', size_hint_y=None, height=60)
+        gotit = Button(text='GOT IT', font_size='18sp', size_hint_y=None, height=60)
+        popup = Popup(title='Tutorial', content=box, size_hint=(0.85, 0.6))
+        def close(*a):
+            try:
+                flag.write_text('1')
+            except Exception:
+                pass
+            popup.dismiss()
+        skip.bind(on_press=close)
+        gotit.bind(on_press=close)
+        box.add_widget(skip)
+        box.add_widget(gotit)
+        popup.open()
 
     def open_case_select(self, instance):
         self.manager.current = 'caseselect'
@@ -1463,6 +1487,10 @@ class CheatsScreen(Screen):
         btn_font_preview.bind(on_press=self.open_font_preview)
         layout.add_widget(btn_font_preview)
 
+        btn_ascii = Button(text='Ascii Preview', font_size='24sp', size_hint=(1, None), height=100)
+        btn_ascii.bind(on_press=self.open_ascii)
+        layout.add_widget(btn_ascii)
+
         btn_production_card = Button(text='Production Card', font_size='24sp', size_hint=(1, None), height=100)
         btn_production_card.bind(on_press=self.open_production_card)
         layout.add_widget(btn_production_card)
@@ -1500,6 +1528,9 @@ class CheatsScreen(Screen):
         app = App.get_running_app()
         app.cheat_infinite_countenance = instance.state == 'down'
         instance.text = f'Infinite Countenance: {"ON" if app.cheat_infinite_countenance else "OFF"}'
+
+    def open_ascii(self, instance):
+        self.manager.current = 'asciipreview'
 
     def open_font_preview(self, instance):
         self.manager.current = 'fontpreview'
@@ -1708,6 +1739,52 @@ class ProductionCardScreen(Screen):
 
 
 
+
+class AsciiPreviewScreen(Screen):
+    ART = ['death', 'win', 'escape']
+
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+        layout = BoxLayout(orientation='vertical', padding=[20, 96, 20, 20], spacing=12)
+        with self.canvas.before:
+            Color(0, 0, 0, 1)
+            self.bg_rect = Rectangle(size=self.size, pos=self.pos)
+        self.bind(size=self._update_bg, pos=self._update_bg)
+
+        title = Label(text='ASCII PREVIEW', font_name=FONT_PATH_LOGO, font_size='26sp',
+                      color=(1, 0, 0, 1), size_hint_y=None, height=60)
+        layout.add_widget(title)
+
+        self.selector = Spinner(text='death', values=self.ART, font_size='16sp', size_hint_y=None, height=60)
+        self.selector.bind(text=self._on_art)
+        layout.add_widget(self.selector)
+
+        self.art_label = Label(text='', font_name=asset_path('fonts/komikaze_braille.ttf'),
+                               font_size='18sp', color=(0.95, 0.93, 0.86, 1),
+                               halign='left', valign='top', size_hint_y=None, height=500)
+        self.art_label.bind(size=lambda inst, size: setattr(inst, 'text_size', (size[0], None)))
+        layout.add_widget(self.art_label)
+
+        back = Button(text='Back', font_size='24sp', background_color=(0.2, 0, 0, 1),
+                      color=(1, 1, 1, 1), size_hint=(1, None), height=100)
+        back.bind(on_press=self.go_back)
+        layout.add_widget(back)
+
+        self.add_widget(layout)
+        self._on_art(self.selector, 'death')
+
+    def _update_bg(self, instance, value):
+        self.bg_rect.size = instance.size
+        self.bg_rect.pos = instance.pos
+
+    def _on_art(self, spinner, text):
+        path = asset_path(f'assets/ascii/{text}.txt')
+        self.art_label.text = Path(path).read_text() if os.path.exists(path) else f'Missing {path}'
+
+    def go_back(self, instance):
+        self.manager.current = 'cheats'
+
+
 class RootWidget(FloatLayout):
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
@@ -1724,6 +1801,7 @@ class RootWidget(FloatLayout):
         self.sm.add_widget(SoundTestScreen(name='soundtest'))
         self.sm.add_widget(FontPreviewScreen(name='fontpreview'))
         self.sm.add_widget(ProductionCardScreen(name='productioncard'))
+        self.sm.add_widget(AsciiPreviewScreen(name='asciipreview'))
         if WorkshopScreen:
             self.sm.add_widget(WorkshopScreen(name='workshop'))
         if FlavorEditorScreen:
