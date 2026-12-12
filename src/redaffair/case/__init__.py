@@ -80,6 +80,7 @@ class InvestigationItem:
     prose: str = ""
     room: str = ""
     spot: str = ""
+    spot_type: str = ""  # "character" | "object" | "area"
     acquisition: str = "examine"  # search | examine | take | body_search | coercion | container_open
     found_by_body_search: bool = False
     found_by_coercion: bool = False
@@ -98,6 +99,8 @@ class InvestigationItem:
             raise ValueError(f"item_type must be 'evidence' or 'clue', got {self.item_type!r}")
         if self.acquisition not in ("search", "examine", "take", "body_search", "coercion", "container_open"):
             raise ValueError(f"acquisition invalid: {self.acquisition!r}")
+        if self.spot_type not in ("", "character", "object", "area"):
+            raise ValueError(f"spot_type invalid: {self.spot_type!r}")
         if self.acquisition == "body_search":
             self.found_by_body_search = True
         if self.acquisition == "coercion":

@@ -39,6 +39,12 @@ APP_DIR = Path(__file__).resolve().parent
 def asset_path(relative_path):
     return str(APP_DIR / relative_path)
 
+def _top_gap():
+    try:
+        return int(Window.height * 0.03)
+    except Exception:
+        return 24
+
 
 def _load_ascii(name):
     path = asset_path(f'assets/ascii/{name}.txt')
@@ -676,7 +682,7 @@ class GameUI(BoxLayout):
 class CaseSelectScreen(Screen):
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
-        layout = BoxLayout(orientation='vertical', padding=[50, 90, 50, 50], spacing=20)
+        layout = BoxLayout(orientation='vertical', padding=[50, 90 + _top_gap(), 50, 50], spacing=20)
         with self.canvas.before:
             Color(0, 0, 0, 1)
             self.bg_rect = Rectangle(size=self.size, pos=self.pos)
@@ -750,7 +756,7 @@ class CaseSelectScreen(Screen):
 class MenuScreen(Screen):
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
-        layout = BoxLayout(orientation='vertical', padding=[50, 90, 50, 50], spacing=20)
+        layout = BoxLayout(orientation='vertical', padding=[50, 90 + _top_gap(), 50, 50], spacing=20)
         with self.canvas.before:
             Color(0, 0, 0, 1)
             self.bg_rect = Rectangle(size=self.size, pos=self.pos)
@@ -866,7 +872,7 @@ class MenuScreen(Screen):
 class AboutScreen(Screen):
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
-        layout = BoxLayout(orientation='vertical', padding=[50, 90, 50, 50], spacing=20)
+        layout = BoxLayout(orientation='vertical', padding=[50, 90 + _top_gap(), 50, 50], spacing=20)
         with self.canvas.before:
             Color(0, 0, 0, 1)
             self.bg_rect = Rectangle(size=self.size, pos=self.pos)
@@ -951,7 +957,7 @@ class AboutScreen(Screen):
 class DonateScreen(Screen):
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
-        layout = BoxLayout(orientation='vertical', padding=[50, 90, 50, 50], spacing=30)
+        layout = BoxLayout(orientation='vertical', padding=[50, 90 + _top_gap(), 50, 50], spacing=30)
         with self.canvas.before:
             Color(0, 0, 0, 1)
             self.bg_rect = Rectangle(size=self.size, pos=self.pos)
@@ -1019,7 +1025,7 @@ class SettingsScreen(Screen):
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
         self.scroll = ScrollView(size_hint=(1, 1), do_scroll_x=False)
-        self.layout = BoxLayout(orientation='vertical', padding=[50, 90, 50, 50], spacing=30, size_hint_y=None)
+        self.layout = BoxLayout(orientation='vertical', padding=[50, 90 + _top_gap(), 50, 50], spacing=30, size_hint_y=None)
         self.layout.bind(minimum_height=self.layout.setter('height'))
 
         with self.canvas.before:
@@ -1293,7 +1299,7 @@ class PaletteScreen(Screen):
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
         self.scroll = ScrollView(size_hint=(1, 1), do_scroll_x=False)
-        self.layout = BoxLayout(orientation='vertical', padding=[50, 90, 50, 50], spacing=30, size_hint_y=None)
+        self.layout = BoxLayout(orientation='vertical', padding=[50, 90 + _top_gap(), 50, 50], spacing=30, size_hint_y=None)
         self.layout.bind(minimum_height=self.layout.setter('height'))
 
         with self.canvas.before:
@@ -1462,7 +1468,7 @@ class GameScreen(Screen):
 class CheatsScreen(Screen):
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
-        layout = BoxLayout(orientation='vertical', padding=[50, 90, 50, 50], spacing=30)
+        layout = BoxLayout(orientation='vertical', padding=[50, 90 + _top_gap(), 50, 50], spacing=30)
         with self.canvas.before:
             Color(0, 0, 0, 1)
             self.bg_rect = Rectangle(size=self.size, pos=self.pos)
@@ -1643,7 +1649,7 @@ class FontPreviewScreen(Screen):
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
         self.scroll = ScrollView(size_hint=(1, 1), do_scroll_x=False)
-        self.layout = BoxLayout(orientation='vertical', padding=[20, 96, 20, 20], spacing=10, size_hint_y=None)
+        self.layout = BoxLayout(orientation='vertical', padding=[20, 96 + _top_gap(), 20, 20], spacing=10, size_hint_y=None)
         self.layout.bind(minimum_height=self.layout.setter('height'))
         with self.canvas.before:
             Color(0, 0, 0, 1)
@@ -1861,7 +1867,7 @@ class AsciiPreviewScreen(Screen):
 
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
-        layout = BoxLayout(orientation='vertical', padding=[20, 96, 20, 20], spacing=12)
+        layout = BoxLayout(orientation='vertical', padding=[20, 96 + _top_gap(), 20, 20], spacing=12)
         with self.canvas.before:
             Color(0, 0, 0, 1)
             self.bg_rect = Rectangle(size=self.size, pos=self.pos)
