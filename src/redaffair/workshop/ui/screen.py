@@ -489,6 +489,7 @@ class CoercionEditorPanel(BoxLayout):
         left.add_widget(scroll)
 
         right = BoxLayout(orientation='vertical', spacing=6, padding=[10, 0, 0, 0])
+        right.add_widget(Label(text='SUSPECT = who. TRIGGER = how. EFFECT = what it reveals.', font_name=_font(), font_size='13sp', color=(1, 0.8, 0, 1), size_hint_y=None, height=40))
         self.suspect_spinner = Spinner(text='', values=[k for k in case.suspects], font_name=_font(), font_size='16sp', size_hint_y=None, height=48)
         self.trigger_spinner = Spinner(text='FIGHT', values=self.TRIGGERS, font_name=_font(), font_size='16sp', size_hint_y=None, height=48)
         self.effect_input = TextInput(font_name=_font(), font_size='16sp', multiline=False, size_hint_y=None, height=48)
