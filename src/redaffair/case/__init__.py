@@ -59,8 +59,6 @@ class Location:
     bullet_found: bool = False
     datachip_found: bool = False
     victim_id_found: bool = False
-    areas: List[str] = field(default_factory=list)
-    objects: List[str] = field(default_factory=list)
 
     def __getitem__(self, key):
         return getattr(self, key)
