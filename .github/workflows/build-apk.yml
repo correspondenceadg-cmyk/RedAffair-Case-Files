@@ -26,6 +26,11 @@ jobs:
       run: |
         mkdir -p ~/.android
         cp keystore/debug.keystore ~/.android/debug.keystore
+    - name: Verify debug keystore credentials
+      run: |
+        set +e
+        keytool -list -v -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey 2>&1 | grep -iE "SHA-?256" || echo "WARNING: keystore check failed"
+        set -e
     - name: Install system deps
       run: |
         sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list

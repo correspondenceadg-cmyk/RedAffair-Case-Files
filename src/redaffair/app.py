@@ -30,6 +30,7 @@ from kivy.graphics import Color, Rectangle
 from kivy.graphics.texture import Texture
 from kivy.animation import Animation
 from kivy.core.audio import SoundLoader
+from .layout import Block, rect_for, register_blocks, load_layout, save_layout, export_layout
 
 Window.clearcolor = (0, 0, 0, 1)
 
@@ -145,6 +146,7 @@ PREVIEW_FONTS = [
 
 FONT_PREVIEW_SAMPLE = "Aa Bb Cc 0123\n[] + > _ / - : . , ? !\n– — ’ • ∞ © … é †\nABCDEFGHIJKLMNOPQRSTUVWXYZ\nabcdefghijklmnopqrstuvwxyz"
 FONT_PATH_DYSLEXIC = asset_path('fonts/OpenDyslexicAlta-Regular.otf')
+SAMPLE_ASCII = "Aa Bb Cc 0123\n[] + > _ / - : . , ? !\nABCDEFGHIJKLMNOPQRSTUVWXYZ\nabcdefghijklmnopqrstuvwxyz"
 
 DARK_THEME = {
     'fg': (1, 0, 0, 1),
@@ -826,36 +828,12 @@ class MenuScreen(Screen):
             app.music_started = True
         self.title_taps = 0
         self.title_label.bind(on_touch_down=self.on_title_touch)
-        self._maybe_show_tutorial()
 
     def on_title_touch(self, instance, touch):
         if instance.collide_point(*touch.pos):
             self.title_taps += 1
             if self.title_taps >= 5:
                 self.manager.current = 'cheats'
-
-    def _maybe_show_tutorial(self):
-        app = App.get_running_app()
-        flag = Path(app.user_data_dir) / 'tutorial_seen'
-        if flag.exists():
-            return
-        from kivy.uix.popup import Popup
-        box = BoxLayout(orientation='vertical', padding=20, spacing=12)
-        box.add_widget(Label(text='Welcome to the Case Workshop.\n\nTap a section on the left to edit it.\nVerify runs the six gates before you can publish.', font_size='16sp', halign='center'))
-        skip = Button(text='SKIP', font_size='18sp', size_hint_y=None, height=60)
-        gotit = Button(text='GOT IT', font_size='18sp', size_hint_y=None, height=60)
-        popup = Popup(title='Tutorial', content=box, size_hint=(0.85, 0.6))
-        def close(*a):
-            try:
-                flag.write_text('1')
-            except Exception:
-                pass
-            popup.dismiss()
-        skip.bind(on_press=close)
-        gotit.bind(on_press=close)
-        box.add_widget(skip)
-        box.add_widget(gotit)
-        popup.open()
 
     def open_case_select(self, instance):
         self.manager.current = 'caseselect'
@@ -1500,6 +1478,9 @@ class CheatsScreen(Screen):
         btn_production_card = Button(text='Production Card', font_size='24sp', size_hint=(1, None), height=100)
         btn_production_card.bind(on_press=self.open_production_card)
         layout.add_widget(btn_production_card)
+        btn_studio = Button(text='Layout Studio', font_size='24sp', size_hint=(1, None), height=100)
+        btn_studio.bind(on_press=self.open_layout_studio)
+        layout.add_widget(btn_studio)
 
         back_btn = Button(text='Back', font_size='24sp', size_hint=(1, None), height=100)
         back_btn.bind(on_press=self.go_back)
@@ -1543,6 +1524,12 @@ class CheatsScreen(Screen):
 
     def open_production_card(self, instance):
         self.manager.current = 'productioncard'
+
+    def open_layout_studio(self, instance):
+        rw = self.manager.parent
+        if hasattr(rw, 'studio_bar'):
+            rw.studio_bar.show()
+        self.manager.current = 'workshop'
 
     def go_back(self, instance):
         self.manager.current = 'menu'
@@ -1649,27 +1636,27 @@ class FontPreviewScreen(Screen):
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
         self.scroll = ScrollView(size_hint=(1, 1), do_scroll_x=False)
-        self.layout = BoxLayout(orientation='vertical', padding=[20, 96 + _top_gap(), 20, 20], spacing=10, size_hint_y=None)
+        self.layout = BoxLayout(orientation='vertical', padding=[20, 80 + _top_gap(), 20, 20], spacing=10, size_hint_y=None)
         self.layout.bind(minimum_height=self.layout.setter('height'))
         with self.canvas.before:
             Color(0, 0, 0, 1)
             self.bg_rect = Rectangle(size=self.size, pos=self.pos)
         self.bind(size=self._update_bg, pos=self._update_bg)
 
-        title = Label(text='FONT PREVIEW', font_name=FONT_PATH_LOGO, font_size='26sp',
-                      color=(1, 0, 0, 1), size_hint_y=None, height=56)
+        title = Label(text='FONT PREVIEW', font_name=FONT_PATH_LOGO, font_size='24sp', color=(1, 0, 0, 1), size_hint_y=None, height=48)
         self.layout.add_widget(title)
-
-        self.selector = Spinner(text='Veteran Typewriter', values=[label for label, _ in PREVIEW_FONTS],
-                                font_size='16sp', size_hint_y=None, height=56)
+        self.selector = Spinner(text='Veteran Typewriter', values=[label for label, _ in PREVIEW_FONTS], font_size='16sp', size_hint_y=None, height=56)
         self.selector.bind(text=self._on_font)
         self.layout.add_widget(self.selector)
 
+        self.layout.add_widget(Label(text='SIZE', font_name=FONT_PATH, font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=22))
         self.size_slider = Slider(min=8, max=72, value=24, size_hint_y=None, height=48)
         self.size_slider.bind(value=self._on_size)
         self.layout.add_widget(self.size_slider)
+        self.size_label = Label(text='24sp', font_name=FONT_PATH, font_size='14sp', color=(1, 1, 1, 1), size_hint_y=None, height=24)
+        self.layout.add_widget(self.size_label)
 
-        self.layout.add_widget(Label(text='COLOR', font_name=FONT_PATH, font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        self.layout.add_widget(Label(text='COLOR', font_name=FONT_PATH, font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=22))
         self.r_slider = Slider(min=0, max=1, value=1, size_hint_y=None, height=40)
         self.g_slider = Slider(min=0, max=1, value=0, size_hint_y=None, height=40)
         self.b_slider = Slider(min=0, max=1, value=0, size_hint_y=None, height=40)
@@ -1679,23 +1666,25 @@ class FontPreviewScreen(Screen):
         self.layout.add_widget(self.g_slider)
         self.layout.add_widget(self.b_slider)
 
-        self.values_label = Label(text='', font_name=FONT_PATH, font_size='14sp',
-                                  color=(0.8, 0.8, 0.8, 1), size_hint_y=None, height=30)
+        self.values_label = Label(text='', font_name=FONT_PATH, font_size='14sp', color=(0.8, 0.8, 0.8, 1), size_hint_y=None, height=48, halign='left', valign='top')
+        self.values_label.bind(size=lambda i, s: setattr(i, 'text_size', (s[0], None)))
         self.layout.add_widget(self.values_label)
 
-        self.game_box = BoxLayout(orientation='vertical', size_hint_y=None, height=300, padding=[12, 12, 12, 12])
-        with self.game_box.canvas.before:
+        self.preview = BoxLayout(orientation='vertical', size_hint_y=None, height=240, padding=[12, 12, 12, 12])
+        with self.preview.canvas.before:
             Color(0.02, 0.02, 0.02, 1)
-            self.game_box_bg = Rectangle(size=self.game_box.size, pos=self.game_box.pos)
-        self.game_box.bind(size=self._update_game_box_bg, pos=self._update_game_box_bg)
-        self.sample = Label(text=FONT_PREVIEW_SAMPLE, font_name=FONT_PATH, font_size='24sp',
-                            color=(1, 0, 0, 1), halign='left', valign='top')
-        self.sample.bind(size=lambda inst, size: setattr(inst, 'text_size', (size[0], None)))
-        self.game_box.add_widget(self.sample)
-        self.layout.add_widget(self.game_box)
+            self.preview_bg = Rectangle(size=self.preview.size, pos=self.preview.pos)
+        self.preview.bind(size=self._update_preview_bg, pos=self._update_preview_bg)
+        self.sample = Label(text=SAMPLE_ASCII, font_name=FONT_PATH, font_size='24sp', color=(1, 0, 0, 1), halign='left', valign='top')
+        self.sample.bind(size=lambda i, s: setattr(i, 'text_size', (s[0], None)))
+        self.preview.add_widget(self.sample)
+        self.layout.add_widget(self.preview)
 
-        back = Button(text='Back', font_size='24sp', background_color=(0.2, 0, 0, 1),
-                      color=(1, 1, 1, 1), size_hint_y=None, height=100)
+        self.special = Label(text='SPECIAL GLYPHS (Typey in-game): \u2013 \u2014 \u2019 \u2022 \u221e \u00a9 \u2026 \u00e9 \u2020', font_name=FONT_PATH_TYPEY, font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=40, halign='left', valign='top')
+        self.special.bind(size=lambda i, s: setattr(i, 'text_size', (s[0], None)))
+        self.layout.add_widget(self.special)
+
+        back = Button(text='Back', font_size='22sp', background_color=(0.2, 0, 0, 1), color=(1, 1, 1, 1), size_hint_y=None, height=80)
         back.bind(on_press=self.go_back)
         self.layout.add_widget(back)
 
@@ -1709,9 +1698,9 @@ class FontPreviewScreen(Screen):
         self.bg_rect.size = instance.size
         self.bg_rect.pos = instance.pos
 
-    def _update_game_box_bg(self, instance, value):
-        self.game_box_bg.size = instance.size
-        self.game_box_bg.pos = instance.pos
+    def _update_preview_bg(self, instance, value):
+        self.preview_bg.size = instance.size
+        self.preview_bg.pos = instance.pos
 
     def _hex_color(self, color):
         r, g, b, a = color
@@ -1726,6 +1715,7 @@ class FontPreviewScreen(Screen):
 
     def _on_size(self, slider, value):
         self.sample.font_size = f'{int(value)}sp'
+        self.size_label.text = f'{int(value)}sp'
         self._refresh_values()
 
     def _on_color(self, slider, value):
@@ -1846,6 +1836,7 @@ class ProductionCardScreen(Screen):
         self.values_label.text = "\n".join(lines)
 
     def on_enter(self):
+        self.layout.opacity = 1
         if self._played:
             return
         self._played = True
@@ -1867,44 +1858,166 @@ class AsciiPreviewScreen(Screen):
 
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
-        layout = BoxLayout(orientation='vertical', padding=[20, 96 + _top_gap(), 20, 20], spacing=12)
+        self.layout = BoxLayout(orientation='vertical', padding=[20, 80 + _top_gap(), 20, 20], spacing=10)
         with self.canvas.before:
             Color(0, 0, 0, 1)
             self.bg_rect = Rectangle(size=self.size, pos=self.pos)
         self.bind(size=self._update_bg, pos=self._update_bg)
 
-        title = Label(text='ASCII PREVIEW', font_name=FONT_PATH_LOGO, font_size='26sp',
-                      color=(1, 0, 0, 1), size_hint_y=None, height=60)
-        layout.add_widget(title)
-
-        self.selector = Spinner(text='death', values=self.ART, font_size='16sp', size_hint_y=None, height=60)
+        title = Label(text='ASCII PREVIEW', font_name=FONT_PATH_LOGO, font_size='24sp', color=(1, 0, 0, 1), size_hint_y=None, height=48)
+        self.layout.add_widget(title)
+        self.selector = Spinner(text='death', values=self.ART, font_size='16sp', size_hint_y=None, height=56)
         self.selector.bind(text=self._on_art)
-        layout.add_widget(self.selector)
+        self.layout.add_widget(self.selector)
 
-        self.art_label = Label(text='', font_name=asset_path('fonts/komikaze_braille.ttf'),
-                               font_size='18sp', color=(0.95, 0.93, 0.86, 1),
-                               halign='left', valign='top', size_hint_y=None, height=500)
-        self.art_label.bind(size=lambda inst, size: setattr(inst, 'text_size', (size[0], None)))
-        layout.add_widget(self.art_label)
+        self.scroll = ScrollView(size_hint=(1, 1), do_scroll_x=False)
+        self.art_label = Label(text='', font_name=asset_path('fonts/komikaze_braille.ttf'), color=(0.95, 0.93, 0.86, 1), halign='left', valign='top', size_hint_y=None)
+        self.art_label.bind(width=lambda i, w: setattr(i, 'text_size', (w, None)))
+        self.art_label.bind(texture_size=lambda i, s: setattr(i, 'height', s[1] + 20))
+        self.art_label.bind(size=lambda i, s: self._fit())
+        self.scroll.add_widget(self.art_label)
+        self.layout.add_widget(self.scroll)
 
-        back = Button(text='Back', font_size='24sp', background_color=(0.2, 0, 0, 1),
-                      color=(1, 1, 1, 1), size_hint=(1, None), height=100)
+        back = Button(text='Back', font_size='22sp', background_color=(0.2, 0, 0, 1), color=(1, 1, 1, 1), size_hint_y=None, height=80)
         back.bind(on_press=self.go_back)
-        layout.add_widget(back)
+        self.layout.add_widget(back)
 
-        self.add_widget(layout)
+        self.add_widget(self.layout)
         self._on_art(self.selector, 'death')
 
     def _update_bg(self, instance, value):
         self.bg_rect.size = instance.size
         self.bg_rect.pos = instance.pos
 
+    def _fit(self, *args):
+        lines = self.art_label.text.splitlines()
+        maxlen = max((len(l) for l in lines), default=1)
+        w = self.art_label.width or Window.width
+        fs = max(6, min(22, int(w / (maxlen * 0.62))))
+        self.art_label.font_size = f'{fs}sp'
+
     def _on_art(self, spinner, text):
         path = asset_path(f'assets/ascii/{text}.txt')
         self.art_label.text = Path(path).read_text() if os.path.exists(path) else f'Missing {path}'
+        Clock.schedule_once(lambda dt: self._fit(), 0)
 
     def go_back(self, instance):
         self.manager.current = 'cheats'
+
+TARGETS = ['workshop'] + ['workshop.' + k for k in ('home', 'cast', 'location', 'evidence', 'coercion', 'dialogue', 'events', 'meta', 'verify', 'import', 'notepad')]
+
+
+class LayoutStudioBar(FloatLayout):
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+        self.size_hint = (1, None)
+        self.height = 64
+        self.pos_hint = {'top': 1.0}
+        self.editing = False
+        self.target = 'workshop'
+        self._editing_blocks = []
+        with self.canvas.before:
+            Color(0.08, 0.08, 0.08, 1)
+            self.bg = Rectangle(size=self.size, pos=self.pos)
+        self.bind(size=lambda i, s: setattr(self.bg, 'size', s), pos=lambda i, p: setattr(self.bg, 'pos', p))
+        box = BoxLayout(orientation='horizontal', spacing=8, padding=[8, 6, 8, 6], size_hint=(1, 1))
+        self.target_spinner = Spinner(text='workshop', values=TARGETS, font_size='15sp', size_hint=(None, None), width=220)
+        self.target_spinner.bind(text=self._on_target)
+        box.add_widget(self.target_spinner)
+        self.edit_btn = ToggleButton(text='EDIT', font_size='15sp', size_hint=(None, None), width=90)
+        self.edit_btn.bind(state=self._on_edit)
+        box.add_widget(self.edit_btn)
+        out_btn = Button(text='OUTPUT', font_size='15sp', size_hint=(None, None), width=110)
+        out_btn.bind(on_press=self._output)
+        box.add_widget(out_btn)
+        close_btn = Button(text='CLOSE', font_size='15sp', size_hint=(None, None), width=100)
+        close_btn.bind(on_press=self._close)
+        box.add_widget(close_btn)
+        self.add_widget(box)
+        self.opacity = 0
+        self.disabled = True
+
+    def show(self):
+        self.opacity = 1
+        self.disabled = False
+
+    def hide(self):
+        self._stop_edit()
+        self.opacity = 0
+        self.disabled = True
+
+    def _on_target(self, spinner, text):
+        self.target = text
+        if self.editing:
+            self._start_edit()
+
+    def _on_edit(self, instance, state):
+        self.editing = state == 'down'
+        if self.editing:
+            self._start_edit()
+        else:
+            self._stop_edit()
+
+    def _start_edit(self):
+        self._stop_edit()
+        self._goto_target()
+        Clock.schedule_once(lambda dt: self._enter(), 0.35)
+
+    def _enter(self):
+        self._editing_blocks = self._blocks()
+        for b in self._editing_blocks:
+            b.enter_edit()
+
+    def _stop_edit(self):
+        for b in self._editing_blocks:
+            b.exit_edit()
+        self._editing_blocks = []
+
+    def _blocks(self):
+        sm = getattr(self.parent, 'sm', None)
+        if sm is None:
+            return []
+        ws = sm.get_screen('workshop')
+        if ws is None:
+            return []
+        t = self.target
+        if t == 'workshop':
+            return [b for b in (ws.rail_block, ws.content_block) if b is not None]
+        if t.startswith('workshop.'):
+            key = t.split('.', 1)[1]
+            return [ws._panel_block] if getattr(ws, '_panel_block', None) else []
+        return []
+
+    def _goto_target(self):
+        sm = getattr(self.parent, 'sm', None)
+        if sm is None:
+            return
+        t = self.target
+        if t == 'workshop' or t.startswith('workshop.'):
+            sm.current = 'workshop'
+            ws = sm.get_screen('workshop')
+            if ws is None:
+                return
+            if t.startswith('workshop.'):
+                key = t.split('.', 1)[1]
+                ws._show_section(key)
+
+    def _output(self, instance):
+        self._stop_edit()
+        save_layout()
+        data = export_layout()
+        from kivy.uix.popup import Popup
+        box = BoxLayout(orientation='vertical', padding=10, spacing=8)
+        txt = TextInput(text=data, font_size='12sp', size_hint=(1, 1), readonly=True)
+        box.add_widget(txt)
+        done = Button(text='CLOSE', font_size='16sp', size_hint_y=None, height=56)
+        popup = Popup(title='Layout JSON (saved + copied)', content=box, size_hint=(0.9, 0.9))
+        done.bind(on_press=lambda *a: popup.dismiss())
+        box.add_widget(done)
+        popup.open()
+
+    def _close(self, instance):
+        self.hide()
 
 
 class RootWidget(FloatLayout):
@@ -1937,6 +2050,8 @@ class RootWidget(FloatLayout):
         self.crt_overlay.opacity = 1.0
         self.add_widget(self.crt_overlay)
         self.crt_overlay.on_show()
+        self.studio_bar = LayoutStudioBar()
+        self.add_widget(self.studio_bar)
 
 class RedAffairApp(App):
     current_theme = DARK_THEME
@@ -1976,6 +2091,8 @@ class RedAffairApp(App):
     siren_timer = None
 
     def build(self):
+        load_layout(self)
+        Window.softinput_mode = 'below_target'
         from kivy.core.text import LabelBase
         if os.path.exists(FONT_PATH):
             LabelBase.register(name='RA_Veteran', fn_regular=FONT_PATH)
