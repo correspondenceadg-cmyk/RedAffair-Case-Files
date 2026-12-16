@@ -15,7 +15,8 @@ from kivy.graphics import Color, Rectangle
 from kivy.core.window import Window
 
 from ...case import load_case, Case, Suspect, Victim, InvestigationItem, CoercionRule, SpecialEvent, DialogueNode
-from ...case.location_sets import rooms_for, tags_for, areas_for, objects_for, SPOT_TYPES
+from ...case.location_sets import LOCATION_SETS, rooms_for, tags_for, areas_for, objects_for, SPOT_TYPES
+from ...case.cast import LEGACY, EXTENDED
 from ..verifier import verify_gates, validate_import
 
 
@@ -31,11 +32,17 @@ def _top_gap():
     except Exception:
         return 24
 
+POOL = {}
+POOL.update(LEGACY)
+POOL.update(EXTENDED)
+POOL_ENTRIES = sorted(((k, v) for k, v in POOL.items()), key=lambda kv: kv[1].get('name', ''))
+
 
 class WorkshopScreen(Screen):
     SECTIONS = [
         ('home', 'HOME'),
         ('cast', 'CAST'),
+        ('location', 'LOCATION'),
         ('evidence', 'EVIDENCE'),
         ('coercion', 'COERCION'),
         ('dialogue', 'DIALOGUE'),
@@ -70,6 +77,12 @@ class WorkshopScreen(Screen):
                       color=(1, 0, 0, 1), size_hint_y=None, height=60)
         rail.add_widget(title)
 
+        back = Button(text='MENU', font_name=self._font, font_size='15sp',
+                      background_color=(0.2, 0, 0, 1), color=(1, 1, 1, 1),
+                      size_hint_y=None, height=48)
+        back.bind(on_press=self._go_menu)
+        rail.add_widget(back)
+
         for key, label_text in self.SECTIONS:
             btn = Button(text=label_text, font_name=self._font, font_size='15sp',
                          background_color=(0.1, 0.1, 0.1, 1),
@@ -77,16 +90,6 @@ class WorkshopScreen(Screen):
                          size_hint_y=None, height=54)
             btn.bind(on_press=lambda inst, k=key: self._show_section(k))
             rail.add_widget(btn)
-
-        back = Button(text='MENU', font_name=self._font, font_size='15sp',
-                      background_color=(0.2, 0, 0, 1), color=(1, 1, 1, 1),
-                      size_hint_y=None, height=54)
-        back.bind(on_press=self._go_menu)
-        rail.add_widget(back)
-
-        self.rail_status_label = Label(text='', font_name=self._font, font_size='11sp',
-                                       color=(0.6, 0.6, 0.6, 1), size_hint_y=None, height=36)
-        rail.add_widget(self.rail_status_label)
 
         self.content = BoxLayout(orientation='vertical', padding=[24, 80 + _top_gap(), 24, 18], spacing=10)
         root.add_widget(rail)
@@ -166,9 +169,8 @@ class WorkshopScreen(Screen):
         path = draft_dir / 'workshop_draft.json'
         try:
             path.write_text(json.dumps(self.case.to_dict(), indent=2))
-            self.rail_status_label.text = f'Saved {path}'
-        except Exception as e:
-            self.rail_status_label.text = f'Save failed: {e}'
+        except Exception:
+            pass
 
     def _auto_save(self, dt):
         if self.auto_save_enabled:
@@ -185,6 +187,8 @@ class WorkshopScreen(Screen):
             return HomePanel(case=self.case)
         if key == 'cast':
             return CastEditorPanel(case=self.case)
+        if key == 'location':
+            return LocationEditorPanel(case=self.case)
         if key == 'evidence':
             return EvidenceEditorPanel(case=self.case)
         if key == 'coercion':
@@ -265,9 +269,9 @@ class CastEditorPanel(BoxLayout):
         self.selected_key = case.killer_key or (next(iter(case.suspects)) if case.suspects else None)
 
         left = BoxLayout(orientation='vertical', size_hint_x=0.34, spacing=6)
-        header = BoxLayout(orientation='horizontal', size_hint_y=None, height=48)
+        header = BoxLayout(orientation='horizontal', size_hint_y=None, height=52)
         header.add_widget(Label(text='CAST', font_name=_font(), font_size='18sp', color=(1, 0, 0, 1)))
-        add_btn = Button(text='[+]', font_name=_font(), font_size='16sp', size_hint_x=None, width=60,
+        add_btn = Button(text='[+]', font_name=_font(), font_size='16sp', size_hint_x=None, width=64,
                          background_color=(0.2, 0, 0, 1), color=(1, 1, 1, 1))
         add_btn.bind(on_press=self._add_cast)
         header.add_widget(add_btn)
@@ -279,14 +283,30 @@ class CastEditorPanel(BoxLayout):
         scroll.add_widget(self.list_box)
         left.add_widget(scroll)
 
-        right = BoxLayout(orientation='vertical', spacing=6, padding=[10, 0, 0, 0])
-        self.name_input = TextInput(font_name=_font(), font_size='16sp', multiline=False, size_hint_y=None, height=48)
-        self.role_input = TextInput(font_name=_font(), font_size='16sp', multiline=False, size_hint_y=None, height=48)
-        self.age_input = TextInput(font_name=_font(), font_size='16sp', multiline=False, size_hint_y=None, height=48, disabled=True, disabled_foreground_color=(1, 0, 0, 1))
-        self.traits_input = TextInput(font_name=_font(), font_size='16sp', multiline=False, size_hint_y=None, height=48)
-        self.alibi_input = TextInput(font_name=_font(), font_size='16sp', multiline=True, size_hint_y=None, height=80)
-        self.description_input = TextInput(font_name=_font(), font_size='16sp', multiline=True, size_hint_y=None, height=120)
+        right = BoxLayout(orientation='vertical', spacing=6, padding=[10, 0, 0, 0], size_hint_y=None)
+        right.bind(minimum_height=right.setter('height'))
+        right_scroll = ScrollView(size_hint=(1, 1))
+        right_scroll.add_widget(right)
 
+        self.mode_spinner = Spinner(text='Custom', values=['Custom', 'Established'], font_name=_font(), font_size='16sp', size_hint_y=None, height=56)
+        self.mode_spinner.bind(text=self._on_mode)
+        pool_names = [v.get('name', '') for _, v in POOL_ENTRIES]
+        self.est_spinner = Spinner(text=pool_names[0] if pool_names else '', values=pool_names, font_name=_font(), font_size='16sp', size_hint_y=None, height=56)
+        self.est_spinner.bind(text=self._on_established)
+        self.name_input = TextInput(font_name=_font(), font_size='16sp', multiline=False, size_hint_y=None, height=56)
+        self.role_input = TextInput(font_name=_font(), font_size='16sp', multiline=False, size_hint_y=None, height=56)
+        self.age_input = TextInput(font_name=_font(), font_size='16sp', multiline=False, size_hint_y=None, height=56, disabled=True, disabled_foreground_color=(1, 0, 0, 1))
+        self.traits_input = TextInput(font_name=_font(), font_size='16sp', multiline=False, size_hint_y=None, height=56)
+        self.curses_input = TextInput(font_name=_font(), font_size='16sp', multiline=False, size_hint_y=None, height=56)
+        self.motive_input = TextInput(font_name=_font(), font_size='16sp', multiline=True, size_hint_y=None, height=80)
+        self.alibi_input = TextInput(font_name=_font(), font_size='16sp', multiline=True, size_hint_y=None, height=88)
+        self.description_input = TextInput(font_name=_font(), font_size='16sp', multiline=True, size_hint_y=None, height=130)
+        self.walkon_toggle = ToggleButton(text='WALK-ON: NO', font_name=_font(), font_size='16sp', background_color=(0.1, 0.1, 0.1, 1), color=(0.95, 0.93, 0.86, 1), size_hint_y=None, height=52)
+
+        right.add_widget(Label(text='MODE', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        right.add_widget(self.mode_spinner)
+        right.add_widget(Label(text='ESTABLISHED CAST', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        right.add_widget(self.est_spinner)
         right.add_widget(Label(text='NAME', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
         right.add_widget(self.name_input)
         right.add_widget(Label(text='ROLE', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
@@ -295,23 +315,42 @@ class CastEditorPanel(BoxLayout):
         right.add_widget(self.age_input)
         right.add_widget(Label(text='TRAITS (COMMA SEPARATED)', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
         right.add_widget(self.traits_input)
+        right.add_widget(Label(text='CURSES (COMMA SEPARATED)', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        right.add_widget(self.curses_input)
+        right.add_widget(Label(text='MOTIVE', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        right.add_widget(self.motive_input)
         right.add_widget(Label(text='ALIBI', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
         right.add_widget(self.alibi_input)
         right.add_widget(Label(text='DESCRIPTION', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
         right.add_widget(self.description_input)
+        right.add_widget(self.walkon_toggle)
 
         save_btn = Button(text='SAVE CAST MEMBER', font_name=_font(), font_size='16sp', background_color=(0.2, 0, 0, 1), color=(1, 1, 1, 1), size_hint_y=None, height=56)
         save_btn.bind(on_press=self._save)
         right.add_widget(save_btn)
-
         delete_btn = Button(text='DELETE CAST', font_name=_font(), font_size='16sp', background_color=(0.2, 0, 0, 1), color=(1, 0, 0, 1), size_hint_y=None, height=56)
         delete_btn.bind(on_press=self._delete_cast)
         right.add_widget(delete_btn)
 
         self.add_widget(left)
-        self.add_widget(right)
+        self.add_widget(right_scroll)
         self._refresh_list()
         self._load_selected()
+        self._on_mode(self.mode_spinner, 'Custom')
+
+    def _on_mode(self, spinner, text):
+        self.est_spinner.disabled = (text != 'Established')
+
+    def _on_established(self, spinner, text):
+        if self.mode_spinner.text != 'Established':
+            return
+        for k, v in POOL_ENTRIES:
+            if v.get('name') == text:
+                self.name_input.text = v.get('name', '')
+                self.traits_input.text = ', '.join(v.get('characteristics', []))
+                self.curses_input.text = ', '.join(v.get('curses', []))
+                self.role_input.text = ''
+                return
 
     def _refresh_list(self):
         self.list_box.clear_widgets()
@@ -319,6 +358,8 @@ class CastEditorPanel(BoxLayout):
             label = sus.name
             if key == self.case.killer_key:
                 label += " [KILLER]"
+            if getattr(sus, "walk_on", False):
+                label += " [WALK-ON]"
             btn = Button(text=label, font_name=_font(), font_size='15sp', background_color=(0.1, 0.1, 0.1, 1), color=(0.95, 0.93, 0.86, 1), size_hint_y=None, height=48)
             btn.bind(on_press=lambda inst, k=key: self._select(k))
             self.list_box.add_widget(btn)
@@ -336,8 +377,12 @@ class CastEditorPanel(BoxLayout):
         self.role_input.text = getattr(sus, "role", "") or ""
         self.age_input.text = str(getattr(sus, "age", 0) or 0)
         self.traits_input.text = ", ".join(getattr(sus, "traits", []))
+        self.curses_input.text = ", ".join(getattr(sus, "curses", []))
+        self.motive_input.text = getattr(sus, "motive", "") or ""
         self.alibi_input.text = getattr(sus, "alibi", "") or ""
         self.description_input.text = getattr(sus, "description", "") or ""
+        self.walkon_toggle.state = 'down' if getattr(sus, "walk_on", False) else 'normal'
+        self.walkon_toggle.text = 'WALK-ON: YES' if getattr(sus, "walk_on", False) else 'WALK-ON: NO'
 
     def _save(self, instance):
         sus = self.case.suspects.get(self.selected_key)
@@ -350,8 +395,11 @@ class CastEditorPanel(BoxLayout):
         except Exception:
             pass
         sus.traits = [t.strip() for t in self.traits_input.text.split(',') if t.strip()]
+        sus.curses = [t.strip() for t in self.curses_input.text.split(',') if t.strip()]
+        sus.motive = self.motive_input.text.strip()
         sus.alibi = self.alibi_input.text.strip()
         sus.description = self.description_input.text.strip()
+        sus.walk_on = self.walkon_toggle.state == 'down'
         self._refresh_list()
 
     def _add_cast(self, instance):
@@ -377,49 +425,33 @@ class CastEditorPanel(BoxLayout):
         self._refresh_list()
         self._load_selected()
 
+class LocationEditorPanel(BoxLayout):
+    def __init__(self, case, **kwargs):
+        super().__init__(orientation='vertical', spacing=10, padding=[12, 8, 0, 0], **kwargs)
+        self.case = case
+        self.add_widget(Label(text='LOCATION SET', font_name=_font(), font_size='16sp', color=(1, 0, 0, 1), size_hint_y=None, height=36, halign='left'))
+        names = [k.replace('_', ' ').title() for k in LOCATION_SETS.keys()]
+        current = self.case.location_set.replace('_', ' ').title() if self.case.location_set in LOCATION_SETS else 'Select a location'
+        self.spinner = Spinner(text=current, values=names, font_name=_font(), font_size='18sp', size_hint_y=None, height=60)
+        self.spinner.bind(text=self._on_set)
+        self.add_widget(self.spinner)
+        self.status = Label(text=self._status(), font_name=_font(), font_size='14sp', color=(0.8, 0.8, 0.8, 1), size_hint_y=None, height=120, halign='left', valign='top')
+        self.status.bind(size=lambda i, s: setattr(i, 'text_size', (s[0], None)))
+        self.add_widget(self.status)
 
-class MultiSelectField(BoxLayout):
-    def __init__(self, title, options, **kwargs):
-        super().__init__(orientation='vertical', spacing=4, size_hint_y=None, height=120, **kwargs)
-        self.options = list(options)
-        self.values = []
-        self.add_widget(Label(text=title, font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
-        row = BoxLayout(orientation='horizontal', spacing=4, size_hint_y=None, height=48)
-        self.spinner = Spinner(text=self.options[0] if self.options else '', values=self.options, font_name=_font(), font_size='16sp', size_hint_y=None, height=48)
-        row.add_widget(self.spinner)
-        add_btn = Button(text='[+]', font_name=_font(), font_size='16sp', size_hint_x=None, width=60, background_color=(0.2, 0, 0, 1), color=(1, 1, 1, 1))
-        add_btn.bind(on_press=self._add)
-        row.add_widget(add_btn)
-        self.add_widget(row)
-        bottom = BoxLayout(orientation='horizontal', spacing=4, size_hint_y=None, height=40)
-        self.label = Label(text='(none)', font_name=_font(), font_size='13sp', color=(0.8, 0.8, 0.8, 1), halign='left', valign='middle')
-        self.label.bind(size=lambda inst, size: setattr(inst, 'text_size', (size[0], None)))
-        bottom.add_widget(self.label)
-        clear_btn = Button(text='CLEAR', font_name=_font(), font_size='14sp', size_hint_x=None, width=90, background_color=(0.2, 0, 0, 1), color=(1, 0, 0, 1))
-        clear_btn.bind(on_press=self._clear)
-        bottom.add_widget(clear_btn)
-        self.add_widget(bottom)
+    def _on_set(self, spinner, text):
+        for k in LOCATION_SETS.keys():
+            if k.replace('_', ' ').title() == text:
+                self.case.location_set = k
+                break
+        self.status.text = self._status()
 
-    def set_values(self, vals):
-        self.values = []
-        for v in vals:
-            if v and v not in self.values:
-                self.values.append(v)
-        self._refresh()
-
-    def _refresh(self):
-        self.label.text = ", ".join(self.values) if self.values else "(none)"
-
-    def _add(self, instance):
-        val = self.spinner.text
-        if val and val not in self.values:
-            self.values.append(val)
-            self._refresh()
-
-    def _clear(self, instance):
-        self.values = []
-        self._refresh()
-
+    def _status(self):
+        ls = self.case.location_set
+        if ls in LOCATION_SETS:
+            rooms = LOCATION_SETS[ls]['rooms']
+            return f"Location set: {ls}\nRooms: {', '.join(rooms)}"
+        return 'No location set selected.'
 
 class EvidenceEditorPanel(BoxLayout):
     def __init__(self, case, **kwargs):
