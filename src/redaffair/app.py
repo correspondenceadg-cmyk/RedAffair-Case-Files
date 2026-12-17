@@ -1739,7 +1739,7 @@ class ProductionCardScreen(Screen):
         self.layout.add_widget(self.glyph)
 
         rights = asset_path('fonts/mybleedingscars_tt.ttf')
-        self.rights = Label(text='All Rights Reserved', font_name=rights if os.path.exists(rights) else 'Roboto', font_size='16sp', color=(1, 1, 1, 1), halign='center', valign='bottom')
+        self.rights = Label(text='All Rights Reserved 2026', font_name=rights if os.path.exists(rights) else 'Roboto', font_size='16sp', color=(1, 1, 1, 1), halign='center', valign='bottom')
         self.layout.add_widget(self.rights)
 
         self.add_widget(self.layout)

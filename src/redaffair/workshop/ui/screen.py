@@ -113,30 +113,9 @@ class WorkshopScreen(Screen):
             return
         from kivy.uix.popup import Popup
         box = BoxLayout(orientation='vertical', padding=20, spacing=12)
-        box.add_widget(Label(text='Welcome to the Case Workshop.\n\nUse the left rail to switch sections.\nVerify passes the six gates before you can publish.', font_size='16sp', halign='center'))
-        skip = Button(text='SKIP', font_size='18sp', size_hint_y=None, height=60)
-        gotit = Button(text='GOT IT', font_size='18sp', size_hint_y=None, height=60)
-        popup = Popup(title='Tutorial', content=box, size_hint=(0.85, 0.6))
-        def close(*a):
-            try:
-                flag.write_text('1')
-            except Exception:
-                pass
-            popup.dismiss()
-        skip.bind(on_press=close)
-        gotit.bind(on_press=close)
-        box.add_widget(skip)
-        box.add_widget(gotit)
-        popup.open()
-
-    def on_enter(self):
-        app = App.get_running_app()
-        flag = Path(app.user_data_dir) / 'tutorial_seen'
-        if flag.exists():
-            return
-        from kivy.uix.popup import Popup
-        box = BoxLayout(orientation='vertical', padding=20, spacing=12)
-        box.add_widget(Label(text='Welcome to the Case Workshop.\n\nUse the left rail to switch sections.\nVerify passes the six gates before you can publish.', font_size='16sp', halign='center'))
+        lbl = Label(text='Welcome to the Case Workshop.\n\nUse the left rail to switch sections.\nVerify passes the six gates before you can publish.', font_size='15sp', halign='center', valign='middle')
+        lbl.bind(size=lambda i, s: setattr(i, 'text_size', (s[0], None)))
+        box.add_widget(lbl)
         skip = Button(text='SKIP', font_size='18sp', size_hint_y=None, height=60)
         gotit = Button(text='GOT IT', font_size='18sp', size_hint_y=None, height=60)
         popup = Popup(title='Tutorial', content=box, size_hint=(0.85, 0.6))
@@ -452,6 +431,49 @@ class LocationEditorPanel(BoxLayout):
             rooms = LOCATION_SETS[ls]['rooms']
             return f"Location set: {ls}\nRooms: {', '.join(rooms)}"
         return 'No location set selected.'
+
+class MultiSelectField(BoxLayout):
+    def __init__(self, title, options, **kwargs):
+        super().__init__(orientation='vertical', spacing=4, size_hint_y=None, height=120, **kwargs)
+        self.options = list(options)
+        self.values = []
+        self.add_widget(Label(text=title, font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        row = BoxLayout(orientation='horizontal', spacing=4, size_hint_y=None, height=48)
+        self.spinner = Spinner(text=self.options[0] if self.options else '', values=self.options, font_name=_font(), font_size='16sp', size_hint_y=None, height=48)
+        row.add_widget(self.spinner)
+        add_btn = Button(text='[+]', font_name=_font(), font_size='16sp', size_hint_x=None, width=60, background_color=(0.2, 0, 0, 1), color=(1, 1, 1, 1))
+        add_btn.bind(on_press=self._add)
+        row.add_widget(add_btn)
+        self.add_widget(row)
+        bottom = BoxLayout(orientation='horizontal', spacing=4, size_hint_y=None, height=40)
+        self.label = Label(text='(none)', font_name=_font(), font_size='13sp', color=(0.8, 0.8, 0.8, 1), halign='left', valign='middle')
+        self.label.bind(size=lambda inst, size: setattr(inst, 'text_size', (size[0], None)))
+        bottom.add_widget(self.label)
+        clear_btn = Button(text='CLEAR', font_name=_font(), font_size='14sp', size_hint_x=None, width=90, background_color=(0.2, 0, 0, 1), color=(1, 0, 0, 1))
+        clear_btn.bind(on_press=self._clear)
+        bottom.add_widget(clear_btn)
+        self.add_widget(bottom)
+
+    def set_values(self, vals):
+        self.values = []
+        for v in vals:
+            if v and v not in self.values:
+                self.values.append(v)
+        self._refresh()
+
+    def _refresh(self):
+        self.label.text = ", ".join(self.values) if self.values else "(none)"
+
+    def _add(self, instance):
+        val = self.spinner.text
+        if val and val not in self.values:
+            self.values.append(val)
+            self._refresh()
+
+    def _clear(self, instance):
+        self.values = []
+        self._refresh()
+
 
 class EvidenceEditorPanel(BoxLayout):
     def __init__(self, case, **kwargs):
