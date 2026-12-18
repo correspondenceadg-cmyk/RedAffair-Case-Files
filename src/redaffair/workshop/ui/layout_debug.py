@@ -98,15 +98,19 @@ class LayoutCanvas(FloatLayout):
             return super().on_touch_move(touch)
         ts = self._touches_for(b.key)
         if len(ts) >= 2:
-            d = math.hypot(ts[0].x - ts[1].x, ts[0].y - ts[1].y)
+            t1, t2 = ts[0], ts[1]
+            d = math.hypot(t1.x - t2.x, t1.y - t2.y)
+            mx, my = (t1.x + t2.x) / 2.0, (t1.y + t2.y) / 2.0
             if not getattr(b, '_pinch_d', 0):
                 b._pinch_d = d if d > 1 else 1.0
                 b._pinch_size = (b.width, b.height)
-                b._pinch_c = (b.center_x, b.center_y)
+                b._pinch_frac = ((mx - b.x) / max(1.0, b.width), (my - b.y) / max(1.0, b.height))
             else:
                 f = d / b._pinch_d
-                b.size = (max(40, b._pinch_size[0] * f), max(40, b._pinch_size[1] * f))
-                b.center = b._pinch_c
+                nw = max(40, b._pinch_size[0] * f)
+                nh = max(40, b._pinch_size[1] * f)
+                b.size = (nw, nh)
+                b.pos = (mx - b._pinch_frac[0] * nw, my - b._pinch_frac[1] * nh)
         else:
             b.pos = (touch.x - touch.ud['off'][0], touch.y - touch.ud['off'][1])
         return True
