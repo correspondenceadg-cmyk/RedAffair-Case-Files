@@ -114,6 +114,10 @@ try:
     from .workshop.ui.screen import ImportScreen
 except Exception:
     pass
+try:
+    from .workshop.ui.layout_debug import LayoutDebugScreen
+except Exception:
+    LayoutDebugScreen = None
 
 try:
     from .case.registry import CASE_SELECT_ENTRIES
@@ -1473,6 +1477,10 @@ class CheatsScreen(Screen):
         btn_ascii.bind(on_press=self.open_ascii)
         layout.add_widget(btn_ascii)
 
+        btn_layout_editor = Button(text='Layout Editor', font_size='24sp', size_hint=(1, None), height=100)
+        btn_layout_editor.bind(on_press=self.open_layout_editor)
+        layout.add_widget(btn_layout_editor)
+
         btn_production_card = Button(text='Production Card', font_size='24sp', size_hint=(1, None), height=100)
         btn_production_card.bind(on_press=self.open_production_card)
         layout.add_widget(btn_production_card)
@@ -1519,6 +1527,9 @@ class CheatsScreen(Screen):
 
     def open_production_card(self, instance):
         self.manager.current = 'productioncard'
+
+    def open_layout_editor(self, instance):
+        self.manager.current = 'layoutdebug'
 
     def go_back(self, instance):
         self.manager.current = 'menu'
@@ -1837,6 +1848,8 @@ class RootWidget(FloatLayout):
             self.sm.add_widget(FlavorEditorScreen(name='flavoredit'))
         if ImportScreen:
             self.sm.add_widget(ImportScreen(name='import'))
+        if LayoutDebugScreen is not None:
+            self.sm.add_widget(LayoutDebugScreen(name='layoutdebug'))
         self.sm.current = 'productioncard'
         self.add_widget(self.sm)
 

@@ -68,6 +68,7 @@ class WorkshopScreen(Screen):
 
         rail = BoxLayout(orientation='vertical', size_hint_x=None, width=250,
                          padding=[12, 18], spacing=4)
+        self.rail = rail
         with rail.canvas.before:
             Color(0.04, 0.04, 0.04, 1)
             self.rail_bg = Rectangle(size=rail.size, pos=rail.pos)
