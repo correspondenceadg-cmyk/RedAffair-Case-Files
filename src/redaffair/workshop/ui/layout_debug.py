@@ -5,6 +5,8 @@ sections plus every other screen), drag a block to move it, pinch to scale
 it, then hit EXPORT for a plain-text dump of every block coordinate.
 """
 
+import math
+
 from kivy.app import App
 from kivy.core.window import Window
 from kivy.graphics import Color, Line, Rectangle
@@ -54,42 +56,54 @@ class LayoutCanvas(FloatLayout):
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
         self.blocks = {}
-        self.touch_group = {}
+        self._touches = []
 
     def load(self, blocks):
         self.clear_widgets()
         self.blocks = {}
-        self.touch_group = {}
+        self._touches = []
         for key, text, x, y, w, h in blocks:
             b = LayoutBlock(key, text, pos=(x, y), size=(w, h))
             b.base_w = w or 1.0
             self.add_widget(b)
             self.blocks[key] = b
 
+    def _touches_for(self, key):
+        return [t for t, k in self._touches if k == key]
+
     def on_touch_down(self, touch):
-        for b in self.blocks.values():
-            if b.collide_point(*touch.pos):
-                touch.grab(self)
-                touch.ud['lb'] = b
-                touch.ud['off'] = (touch.x - b.x, touch.y - b.y)
-                self.touch_group.setdefault(b.key, []).append(touch)
-                b._pinch_d = None
-                return True
-        return super().on_touch_down(touch)
+        b = None
+        for blk in self.blocks.values():
+            if blk.collide_point(*touch.pos):
+                b = blk
+                break
+        if b is None:
+            # allow a second finger landing anywhere to pinch the held block
+            for t, k in self._touches:
+                if k in self.blocks:
+                    b = self.blocks[k]
+                    break
+        if b is None:
+            return super().on_touch_down(touch)
+        touch.grab(self)
+        touch.ud['lb'] = b
+        touch.ud['off'] = (touch.x - b.x, touch.y - b.y)
+        self._touches.append((touch, b.key))
+        b._pinch_d = None
+        return True
 
     def on_touch_move(self, touch):
         b = touch.ud.get('lb')
         if b is None:
             return super().on_touch_move(touch)
-        ts = self.touch_group.get(b.key, [])
+        ts = self._touches_for(b.key)
         if len(ts) >= 2:
-            d = ts[0].distance(ts[1]) if hasattr(ts[0], 'distance') else \
-                ((ts[0].x - ts[1].x) ** 2 + (ts[0].y - ts[1].y) ** 2) ** 0.5
-            if not getattr(b, '_pinch_d', None):
-                b._pinch_d = d
+            d = math.hypot(ts[0].x - ts[1].x, ts[0].y - ts[1].y)
+            if not getattr(b, '_pinch_d', 0):
+                b._pinch_d = d if d > 1 else 1.0
                 b._pinch_size = (b.width, b.height)
                 b._pinch_c = (b.center_x, b.center_y)
-            elif d > 1:
+            else:
                 f = d / b._pinch_d
                 b.size = (max(40, b._pinch_size[0] * f), max(40, b._pinch_size[1] * f))
                 b.center = b._pinch_c
@@ -100,11 +114,11 @@ class LayoutCanvas(FloatLayout):
     def on_touch_up(self, touch):
         b = touch.ud.get('lb')
         if b is not None:
-            grp = self.touch_group.get(b.key, [])
-            if touch in grp:
-                grp.remove(touch)
-            if len(grp) < 2:
-                b._pinch_d = None
+            self._touches = [(t, k) for t, k in self._touches if t is not touch]
+            rest = self._touches_for(b.key)
+            b._pinch_d = None
+            for t in rest:
+                t.ud['off'] = (t.x - b.x, t.y - b.y)
             touch.ungrab(self)
             return True
         return super().on_touch_up(touch)
