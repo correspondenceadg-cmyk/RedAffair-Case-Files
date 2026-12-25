@@ -11,7 +11,7 @@ import math
 from kivy.app import App
 from kivy.clock import Clock
 from kivy.core.window import Window
-from kivy.graphics import Color, Line, Rectangle
+from kivy.graphics import Color, InstructionGroup, Line, Rectangle
 from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.button import Button
 from kivy.uix.floatlayout import FloatLayout
@@ -54,6 +54,9 @@ class LayoutEditorOverlay(FloatLayout):
         self._prev_duration = None
 
         self.pages = self._build_pages()
+
+        self._draw_group = InstructionGroup()
+        self.canvas.add(self._draw_group)
 
         bar = BoxLayout(size_hint=(1, None), height=54,
                         pos_hint={'top': 0.965, 'x': 0}, spacing=2, padding=[4, 0, 4, 0])
@@ -185,14 +188,14 @@ class LayoutEditorOverlay(FloatLayout):
 
     # -- drawing -----------------------------------------------------------
     def _redraw(self, *a):
-        self.canvas.clear()
-        with self.canvas:
-            for bid, blk in self._blocks():
-                col = BLOCK_COLORS.get(bid, (0.8, 0.8, 1.0, 1.0))
-                Color(col[0], col[1], col[2], 0.12)
-                Rectangle(pos=blk.pos, size=blk.size)
-                Color(col[0], col[1], col[2], 0.95)
-                Line(rectangle=(blk.x, blk.y, blk.width, blk.height), width=2)
+        g = self._draw_group
+        g.clear()
+        for bid, blk in self._blocks():
+            col = BLOCK_COLORS.get(bid, (0.8, 0.8, 1.0, 1.0))
+            g.add(Color(col[0], col[1], col[2], 0.12))
+            g.add(Rectangle(pos=blk.pos, size=blk.size))
+            g.add(Color(col[0], col[1], col[2], 0.95))
+            g.add(Line(rectangle=(blk.x, blk.y, blk.width, blk.height), width=2))
 
     # -- touches -----------------------------------------------------------
     def _hit(self, pos):

@@ -1803,6 +1803,9 @@ class ProductionCardScreen(Screen):
         super().__init__(**kwargs)
         self.played = False
         self.layout = BoxLayout(orientation='vertical', padding=40, spacing=20)
+        # keep the card hidden until it is laid out and fades in (stops the
+        # first-frame text flash in the bottom-left corner)
+        self.layout.opacity = 0
         with self.layout.canvas.before:
             Color(0, 0, 0, 1)
             self.bg_rect = Rectangle(size=self.layout.size, pos=self.layout.pos)
