@@ -39,6 +39,32 @@ APP_DIR = Path(__file__).resolve().parent
 def asset_path(relative_path):
     return str(APP_DIR / relative_path)
 
+def _layout_editing():
+    try:
+        app = App.get_running_app()
+    except Exception:
+        app = None
+    return bool(app is not None and getattr(app, 'layout_edit_mode', False))
+
+
+def _wrap_screen_layout(screen, name):
+    kids = list(screen.children)
+    if not kids:
+        return
+    box = FloatLayout()
+    for kid in kids:
+        screen.remove_widget(kid)
+        box.add_widget(kid)
+    block = LayoutBlock(name, 'content',
+                        {'x': 0.0, 'y': 0.0, 'w': 1.0, 'h': 1.0, 's': 1.0})
+    block.set_content(box)
+    host = FloatLayout(size_hint=(1, 1))
+    host.add_widget(block)
+    screen.add_widget(host)
+    screen._layout_block = block
+    register_layout_block(name, 'content', block)
+
+
 def _top_gap():
     try:
         return int(Window.height * 0.03)
@@ -115,9 +141,11 @@ try:
 except Exception:
     pass
 try:
-    from .workshop.ui.layout_debug import LayoutDebugScreen
+    from .workshop.ui.layout_debug import LayoutEditorOverlay
 except Exception:
-    LayoutDebugScreen = None
+    LayoutEditorOverlay = None
+
+from .layout import LayoutBlock, load_layout, register as register_layout_block
 
 try:
     from .case.registry import CASE_SELECT_ENTRIES
@@ -452,6 +480,9 @@ class SplashScreen(Screen):
         pass
 
     def on_enter(self):
+        if _layout_editing():
+            self.layout.opacity = 1
+            return
         self.spin_event = Clock.schedule_interval(self._rotate_spinner, 1 / 60.0)
         self.fade_out_event = Clock.schedule_once(self.start_fade_out, 10)
 
@@ -1417,8 +1448,19 @@ class GameScreen(Screen):
         if not self.game_ui:
             app = App.get_running_app()
             self.game_ui = GameUI(theme=app.current_theme, back_callback=self.go_menu, case_id=self.case_id, seed=self.seed)
-            self.add_widget(self.game_ui)
-        self.start_game()
+            self._install_layout_block()
+        if not _layout_editing():
+            self.start_game()
+
+    def _install_layout_block(self):
+        host = FloatLayout(size_hint=(1, 1))
+        block = LayoutBlock('game', 'content',
+                            {'x': 0.0, 'y': 0.0, 'w': 1.0, 'h': 1.0, 's': 1.0})
+        block.set_content(self.game_ui)
+        host.add_widget(block)
+        self.add_widget(host)
+        self._layout_block = block
+        register_layout_block('game', 'content', block)
 
     def start_game(self):
         try:
@@ -1529,7 +1571,10 @@ class CheatsScreen(Screen):
         self.manager.current = 'productioncard'
 
     def open_layout_editor(self, instance):
-        self.manager.current = 'layoutdebug'
+        app = App.get_running_app()
+        rw = getattr(app, 'root_widget', None)
+        if rw is not None:
+            rw.open_layout_editor()
 
     def go_back(self, instance):
         self.manager.current = 'menu'
@@ -1760,6 +1805,9 @@ class ProductionCardScreen(Screen):
         self.bg_rect.pos = instance.pos
 
     def on_enter(self):
+        if _layout_editing():
+            self.layout.opacity = 1
+            return
         self.layout.opacity = 0
         dest = 'splash' if not self.played else 'cheats'
         self.played = True
@@ -1848,8 +1896,14 @@ class RootWidget(FloatLayout):
             self.sm.add_widget(FlavorEditorScreen(name='flavoredit'))
         if ImportScreen:
             self.sm.add_widget(ImportScreen(name='import'))
-        if LayoutDebugScreen is not None:
-            self.sm.add_widget(LayoutDebugScreen(name='layoutdebug'))
+        for _name in list(self.sm.screen_names):
+            if _name in ('workshop', 'game'):
+                continue
+            try:
+                _wrap_screen_layout(self.sm.get_screen(_name), _name)
+            except Exception:
+                log_crash(traceback.format_exc())
+        self.layout_editor = None
         self.sm.current = 'productioncard'
         self.add_widget(self.sm)
 
@@ -1857,6 +1911,25 @@ class RootWidget(FloatLayout):
         self.crt_overlay.opacity = 1.0
         self.add_widget(self.crt_overlay)
         self.crt_overlay.on_show()
+
+    def open_layout_editor(self):
+        if LayoutEditorOverlay is None or self.layout_editor is not None:
+            return
+        try:
+            self.layout_editor = LayoutEditorOverlay(self)
+            self.add_widget(self.layout_editor)
+            self.layout_editor.open()
+        except Exception:
+            log_crash(traceback.format_exc())
+            self.layout_editor = None
+
+    def close_layout_editor(self):
+        if self.layout_editor is not None:
+            try:
+                self.remove_widget(self.layout_editor)
+            except Exception:
+                pass
+            self.layout_editor = None
 
 class RedAffairApp(App):
     current_theme = DARK_THEME
@@ -1904,6 +1977,8 @@ class RedAffairApp(App):
             LabelBase.register(name='RA_Typey', fn_regular=FONT_PATH_TYPEY)
         if os.path.exists(FONT_PATH_ASCII):
             LabelBase.register(name='RA_Komikaze', fn_regular=FONT_PATH_ASCII)
+        self.layout_edit_mode = False
+        load_layout(self)
         self.sfx_manager = SFXManager(self)
         self.root_widget = RootWidget()
         Clock.schedule_once(lambda dt: self.start_music(), 1)

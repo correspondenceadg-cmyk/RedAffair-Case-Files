@@ -13,7 +13,9 @@ from kivy.uix.spinner import Spinner
 from kivy.uix.togglebutton import ToggleButton
 from kivy.graphics import Color, Rectangle
 from kivy.core.window import Window
+from kivy.uix.floatlayout import FloatLayout
 
+from ...layout import LayoutBlock, register
 from ...case import load_case, Case, Suspect, Victim, InvestigationItem, CoercionRule, SpecialEvent, DialogueNode
 from ...case.location_sets import LOCATION_SETS, rooms_for, tags_for, areas_for, objects_for, SPOT_TYPES
 from ...case.cast import LEGACY, EXTENDED
@@ -60,7 +62,7 @@ class WorkshopScreen(Screen):
         self.auto_save_enabled = True
         self.auto_save_timer = Clock.schedule_interval(self._auto_save, 120)
 
-        root = BoxLayout(orientation='horizontal')
+        root = FloatLayout(size_hint=(1, 1))
         with root.canvas.before:
             Color(0, 0, 0, 1)
             self.bg_rect = Rectangle(size=root.size, pos=root.pos)
@@ -93,9 +95,27 @@ class WorkshopScreen(Screen):
             rail.add_widget(btn)
 
         self.content = BoxLayout(orientation='vertical', padding=[24, 80 + _top_gap(), 24, 18], spacing=10)
-        root.add_widget(rail)
-        root.add_widget(self.content)
+
+        W = max(1.0, float(Window.width or 1))
+        rail_frac = max(0.05, min(0.9, 250.0 / W))
+        self.rail_block = LayoutBlock('workshop', 'rail',
+                                      {'x': 0.0, 'y': 0.0, 'w': rail_frac, 'h': 1.0, 's': 1.0})
+        self.rail_block.set_content(rail)
+        self.section_block = LayoutBlock('workshop.home', 'section',
+                                         {'x': rail_frac, 'y': 0.0, 'w': 1.0 - rail_frac,
+                                          'h': 1.0, 's': 1.0})
+        self.section_block.set_content(self.content)
+        host = FloatLayout(size_hint=(1, 1))
+        host.add_widget(self.rail_block)
+        host.add_widget(self.section_block)
+        root.add_widget(host)
         self.add_widget(root)
+
+        register('workshop', 'rail', self.rail_block)
+        for key, _label_text in self.SECTIONS:
+            page = 'workshop.' + key
+            register(page, 'rail', self.rail_block)
+            register(page, 'section', self.section_block)
 
         self._show_section('home')
 
@@ -109,6 +129,8 @@ class WorkshopScreen(Screen):
 
     def on_enter(self):
         app = App.get_running_app()
+        if getattr(app, 'layout_edit_mode', False):
+            return
         flag = Path(app.user_data_dir) / 'tutorial_seen'
         if flag.exists():
             return
@@ -159,8 +181,13 @@ class WorkshopScreen(Screen):
     def _show_section(self, key):
         if self.auto_save_enabled:
             self._save_draft()
+        self.current_section = key
         self.content.clear_widgets()
         self.content.add_widget(self._build_panel(key))
+        block = getattr(self, 'section_block', None)
+        if block is not None:
+            block.set_page('workshop.' + key)
+            block.refresh_bases()
 
     def _build_panel(self, key):
         if key == 'home':

@@ -1,13 +1,15 @@
-"""Debug-only layout coordinate editor.
+"""Debug-only layout coordinate editor (overlay).
 
-Reachable only from the CHEATS menu. Cycle through the pages (all Workshop
-sections plus every other screen), drag a block to move it, pinch to scale
-it, then hit EXPORT for a plain-text dump of every block coordinate.
+Opened from the CHEATS menu. Cycles every screen (all Workshop sections plus
+every other screen), overlays the live blocks, lets you drag a block to move
+it and pinch it to scale it, and exports every block's coordinates as text.
+Coordinates are saved to <user_data_dir>/layout.json and applied live.
 """
 
 import math
 
 from kivy.app import App
+from kivy.clock import Clock
 from kivy.core.window import Window
 from kivy.graphics import Color, Line, Rectangle
 from kivy.uix.boxlayout import BoxLayout
@@ -15,9 +17,9 @@ from kivy.uix.button import Button
 from kivy.uix.floatlayout import FloatLayout
 from kivy.uix.label import Label
 from kivy.uix.popup import Popup
-from kivy.uix.screenmanager import Screen
 from kivy.uix.textinput import TextInput
-from kivy.uix.widget import Widget
+
+from ...layout import (blocks_for, get_rect, reset_page, save_layout)
 
 try:
     from kivy.core.clipboard import Clipboard
@@ -27,222 +29,303 @@ except Exception:
 WORKSHOP_SECTIONS = ['home', 'cast', 'location', 'evidence', 'coercion',
                      'dialogue', 'events', 'meta', 'verify', 'import', 'notepad']
 
+BLOCK_COLORS = {
+    'rail': (0.35, 1.0, 0.45, 1.0),
+    'section': (1.0, 0.3, 0.3, 1.0),
+    'content': (1.0, 0.8, 0.2, 1.0),
+}
 
-class LayoutBlock(Widget):
-    def __init__(self, key, text, **kwargs):
+
+def _fmt_line(page, block, r):
+    return (f"{page} | {block} | x={r['x']:.4f} y={r['y']:.4f} "
+            f"w={r['w']:.4f} h={r['h']:.4f} s={r['s']:.3f}")
+
+
+class LayoutEditorOverlay(FloatLayout):
+    def __init__(self, root, **kwargs):
         super().__init__(**kwargs)
-        self.key = key
-        with self.canvas:
-            Color(0.45, 0, 0, 0.35)
-            self._rect = Rectangle(pos=self.pos, size=self.size)
-            Color(1, 0.25, 0.25, 1)
-            self._line = Line(rectangle=(self.x, self.y, self.width, self.height), width=1.5)
-        self.lbl = Label(text=text, font_size='15sp', color=(1, 1, 1, 1),
-                         halign='center', valign='middle')
-        self.add_widget(self.lbl)
-        self.bind(pos=self._sync, size=self._sync)
-        self._sync()
-
-    def _sync(self, *args):
-        self._rect.pos = self.pos
-        self._rect.size = self.size
-        self._line.rectangle = (self.x, self.y, self.width, self.height)
-        self.lbl.pos = self.pos
-        self.lbl.size = self.size
-        self.lbl.text_size = (self.width, self.height)
-
-
-class LayoutCanvas(FloatLayout):
-    def __init__(self, **kwargs):
-        super().__init__(**kwargs)
-        self.blocks = {}
-        self._touches = []
-
-    def load(self, blocks):
-        self.clear_widgets()
-        self.blocks = {}
-        self._touches = []
-        for key, text, x, y, w, h in blocks:
-            b = LayoutBlock(key, text, pos=(x, y), size=(w, h))
-            b.base_w = w or 1.0
-            self.add_widget(b)
-            self.blocks[key] = b
-
-    def _touches_for(self, key):
-        return [t for t, k in self._touches if k == key]
-
-    def on_touch_down(self, touch):
-        b = None
-        for blk in self.blocks.values():
-            if blk.collide_point(*touch.pos):
-                b = blk
-                break
-        if b is None:
-            # allow a second finger landing anywhere to pinch the held block
-            for t, k in self._touches:
-                if k in self.blocks:
-                    b = self.blocks[k]
-                    break
-        if b is None:
-            return super().on_touch_down(touch)
-        touch.grab(self)
-        touch.ud['lb'] = b
-        touch.ud['off'] = (touch.x - b.x, touch.y - b.y)
-        self._touches.append((touch, b.key))
-        b._pinch_d = None
-        return True
-
-    def on_touch_move(self, touch):
-        b = touch.ud.get('lb')
-        if b is None:
-            return super().on_touch_move(touch)
-        ts = self._touches_for(b.key)
-        if len(ts) >= 2:
-            t1, t2 = ts[0], ts[1]
-            d = math.hypot(t1.x - t2.x, t1.y - t2.y)
-            mx, my = (t1.x + t2.x) / 2.0, (t1.y + t2.y) / 2.0
-            if not getattr(b, '_pinch_d', 0):
-                b._pinch_d = d if d > 1 else 1.0
-                b._pinch_size = (b.width, b.height)
-                b._pinch_frac = ((mx - b.x) / max(1.0, b.width), (my - b.y) / max(1.0, b.height))
-            else:
-                f = d / b._pinch_d
-                nw = max(40, b._pinch_size[0] * f)
-                nh = max(40, b._pinch_size[1] * f)
-                b.size = (nw, nh)
-                b.pos = (mx - b._pinch_frac[0] * nw, my - b._pinch_frac[1] * nh)
-        else:
-            b.pos = (touch.x - touch.ud['off'][0], touch.y - touch.ud['off'][1])
-        return True
-
-    def on_touch_up(self, touch):
-        b = touch.ud.get('lb')
-        if b is not None:
-            self._touches = [(t, k) for t, k in self._touches if t is not touch]
-            rest = self._touches_for(b.key)
-            b._pinch_d = None
-            for t in rest:
-                t.ud['off'] = (t.x - b.x, t.y - b.y)
-            touch.ungrab(self)
-            return True
-        return super().on_touch_up(touch)
-
-
-class LayoutDebugScreen(Screen):
-    def __init__(self, **kwargs):
-        super().__init__(**kwargs)
+        self.size_hint = (1, 1)
+        self.root_widget = root
+        self.sm = root.sm
         self.index = 0
-        self.store = {}
-        self.pages = []
-        self._inited = False
+        self._active = {}
+        self._pinch = None
+        self._redraw_ev = None
+        self._prev_duration = None
 
-        root = FloatLayout()
-        self.canvas_layout = LayoutCanvas(size_hint=(1, 1))
-        root.add_widget(self.canvas_layout)
+        self.pages = self._build_pages()
 
-        bar = BoxLayout(size_hint=(1, None), height=64, pos_hint={'top': 1}, spacing=2)
-        prevb = Button(text='<', font_size='22sp', size_hint_x=None, width=60)
+        bar = BoxLayout(size_hint=(1, None), height=54,
+                        pos_hint={'top': 0.965, 'x': 0}, spacing=2, padding=[4, 0, 4, 0])
+        prevb = Button(text='<', font_size='20sp', size_hint_x=None, width=48)
         prevb.bind(on_press=self._prev)
-        self.page_lbl = Label(text='', font_size='14sp', color=(1, 1, 1, 1))
-        nextb = Button(text='>', font_size='22sp', size_hint_x=None, width=60)
+        self.page_lbl = Label(text='', font_size='12sp', color=(1, 1, 1, 1))
+        nextb = Button(text='>', font_size='20sp', size_hint_x=None, width=48)
         nextb.bind(on_press=self._next)
-        expb = Button(text='EXPORT', font_size='15sp', size_hint_x=None, width=110,
-                      background_color=(0.3, 0, 0, 1), color=(1, 1, 1, 1))
+        expb = Button(text='EXPORT', font_size='13sp', size_hint_x=None, width=92,
+                      background_color=(0.35, 0, 0, 1), color=(1, 1, 1, 1))
         expb.bind(on_press=self._export)
-        closeb = Button(text='X', font_size='20sp', size_hint_x=None, width=52)
+        rstb = Button(text='RESET', font_size='13sp', size_hint_x=None, width=76)
+        rstb.bind(on_press=self._reset)
+        closeb = Button(text='X', font_size='18sp', size_hint_x=None, width=44)
         closeb.bind(on_press=self._close)
-        bar.add_widget(prevb)
-        bar.add_widget(self.page_lbl)
-        bar.add_widget(nextb)
-        bar.add_widget(expb)
-        bar.add_widget(closeb)
-        root.add_widget(bar)
+        for w in (prevb, self.page_lbl, nextb, expb, rstb, closeb):
+            bar.add_widget(w)
+        self.add_widget(bar)
 
-        self.add_widget(root)
+        hint = Label(text='drag block = move   |   pinch block = scale',
+                     font_size='11sp', color=(0.85, 0.85, 0.85, 0.9),
+                     size_hint=(1, None), height=22, pos_hint={'y': 0.005})
+        self.add_widget(hint)
 
+    # -- pages -------------------------------------------------------------
     def _build_pages(self):
-        sm = self.manager
         pages = []
+        ws = None
         try:
-            sm.get_screen('workshop')
-            pages += ['workshop:' + k for k in WORKSHOP_SECTIONS]
+            ws = self.sm.get_screen('workshop')
         except Exception:
-            pass
-        for n in sm.screen_names:
-            if n in ('splash', 'layoutdebug'):
+            ws = None
+        if ws is not None:
+            sections = [k for k, _ in getattr(ws, 'SECTIONS', [])] or WORKSHOP_SECTIONS
+            for key in sections:
+                pages.append('workshop.' + key)
+        for name in self.sm.screen_names:
+            if name in ('workshop', 'layoutdebug'):
                 continue
-            pages.append('screen:' + n)
+            pages.append(name)
         return pages
 
-    def _init_defaults(self):
-        sm = self.manager
-        W, H = Window.width, Window.height
-        for pid in self.pages:
-            blocks = {}
-            try:
-                if pid.startswith('workshop:'):
-                    ws = sm.get_screen('workshop')
-                    rail = getattr(ws, 'rail', None)
-                    content = getattr(ws, 'content', None)
-                    if rail is not None:
-                        blocks['rail'] = [rail.x, rail.y, rail.width, rail.height, 1.0]
-                    if content is not None:
-                        blocks['section'] = [content.x, content.y, content.width, content.height, 1.0]
-                else:
-                    scr = sm.get_screen(pid.split(':', 1)[1])
-                    ch = scr.children[0] if scr.children else None
-                    if ch is not None:
-                        blocks['content'] = [ch.x, ch.y, ch.width, ch.height, 1.0]
-                    else:
-                        blocks['content'] = [0, 0, W, H, 1.0]
-            except Exception:
-                blocks['content'] = [0, 0, W, H, 1.0]
-            self.store[pid] = blocks
-
-    def on_enter(self):
-        if not self._inited:
-            self.pages = self._build_pages()
-            self._init_defaults()
-            self._inited = True
-        self._show(self.index)
-
-    def _save_current(self):
+    def _page(self):
         if not self.pages:
-            return
-        pid = self.pages[self.index]
-        for key, b in self.canvas_layout.blocks.items():
-            scale = b.width / (getattr(b, 'base_w', b.width) or 1.0)
-            self.store[pid][key] = [b.x, b.y, b.width, b.height, round(scale, 2)]
+            return None
+        return self.pages[self.index % len(self.pages)]
 
-    def _show(self, i):
+    def _blocks(self):
+        page = self._page()
+        if page is None:
+            return []
+        return list(blocks_for(page).items())
+
+    def _wh(self):
+        w, h = self.size
+        if w <= 0 or h <= 0:
+            w, h = Window.width, Window.height
+        return max(1.0, float(w)), max(1.0, float(h))
+
+    # -- lifecycle ---------------------------------------------------------
+    def open(self):
+        app = App.get_running_app()
+        self._prev_duration = getattr(self.sm.transition, 'duration', None)
+        try:
+            self.sm.transition.duration = 0.02
+        except Exception:
+            pass
+        if app is not None:
+            app.layout_edit_mode = True
+        if not self.pages:
+            self.pages = self._build_pages()
+        self._goto(0)
+        self._redraw_ev = Clock.schedule_interval(self._redraw, 1 / 30.0)
+
+    def _close(self, *a):
+        self.close()
+
+    def close(self):
+        app = App.get_running_app()
+        if self._redraw_ev is not None:
+            try:
+                self._redraw_ev.cancel()
+            except Exception:
+                pass
+            self._redraw_ev = None
+        save_layout()
+        try:
+            if self._prev_duration is not None:
+                self.sm.transition.duration = self._prev_duration
+        except Exception:
+            pass
+        if app is not None:
+            app.layout_edit_mode = False
+        try:
+            self.sm.current = 'cheats'
+        except Exception:
+            pass
+        rw = getattr(self, 'root_widget', None)
+        if rw is not None and hasattr(rw, 'close_layout_editor'):
+            rw.close_layout_editor()
+
+    def _goto(self, i):
         if not self.pages:
             return
         self.index = i % len(self.pages)
-        pid = self.pages[self.index]
-        self.page_lbl.text = f'{self.index + 1}/{len(self.pages)} {pid}'
-        items = []
-        for key, v in self.store[pid].items():
-            items.append((key, f'{pid}\n{key}', v[0], v[1], v[2], v[3]))
-        self.canvas_layout.load(items)
-
-    def _next(self, *a):
-        self._save_current()
-        self._show(self.index + 1)
+        page = self.pages[self.index]
+        try:
+            if page.startswith('workshop.'):
+                sec = page.split('.', 1)[1]
+                ws = self.sm.get_screen('workshop')
+                self.sm.current = 'workshop'
+                ws._show_section(sec)
+            else:
+                self.sm.current = page
+        except Exception:
+            pass
+        self.page_lbl.text = f'{self.index + 1}/{len(self.pages)}  {page}'
+        self._active = {}
+        self._pinch = None
 
     def _prev(self, *a):
-        self._save_current()
-        self._show(self.index - 1)
+        self._goto(self.index - 1)
 
-    def _close(self, *a):
-        self.manager.current = 'cheats'
+    def _next(self, *a):
+        self._goto(self.index + 1)
+
+    # -- drawing -----------------------------------------------------------
+    def _redraw(self, *a):
+        self.canvas.clear()
+        with self.canvas:
+            for bid, blk in self._blocks():
+                col = BLOCK_COLORS.get(bid, (0.8, 0.8, 1.0, 1.0))
+                Color(col[0], col[1], col[2], 0.12)
+                Rectangle(pos=blk.pos, size=blk.size)
+                Color(col[0], col[1], col[2], 0.95)
+                Line(rectangle=(blk.x, blk.y, blk.width, blk.height), width=2)
+
+    # -- touches -----------------------------------------------------------
+    def _hit(self, pos):
+        for bid, blk in reversed(self._blocks()):
+            if blk.collide_point(*pos):
+                return blk
+        return None
+
+    def on_touch_down(self, touch):
+        if super().on_touch_down(touch):
+            return True
+        blk = self._hit(touch.pos)
+        if blk is None:
+            return True
+        if len(self._active.get(blk, [])) >= 2:
+            return True
+        touch.grab(self)
+        self._active.setdefault(blk, []).append(touch)
+        touch.ud['lb'] = blk
+        touch.ud['lb_start_pos'] = (touch.x, touch.y)
+        touch.ud['lb_start_rect'] = dict(blk.rect())
+        ts = self._active[blk]
+        if len(ts) == 2:
+            self._start_pinch(blk, ts[0], ts[1])
+        return True
+
+    def _start_pinch(self, blk, t1, t2):
+        r = blk.rect()
+        W, H = self._wh()
+        d = math.hypot(t1.x - t2.x, t1.y - t2.y)
+        mx, my = (t1.x + t2.x) / 2.0, (t1.y + t2.y) / 2.0
+        fx = ((mx / W) - r['x']) / max(r['w'], 1e-4)
+        fy = ((my / H) - r['y']) / max(r['h'], 1e-4)
+        self._pinch = {'blk': blk, 'd0': max(d, 1.0), 'r0': r,
+                       'fx': fx, 'fy': fy, 'touches': (t1, t2)}
+
+    def on_touch_move(self, touch):
+        blk = touch.ud.get('lb')
+        if blk is None:
+            return super().on_touch_move(touch)
+        W, H = self._wh()
+        p = self._pinch
+        if p is not None and p['blk'] is blk and touch in p['touches']:
+            t1, t2 = p['touches']
+            d = math.hypot(t1.x - t2.x, t1.y - t2.y)
+            f = d / p['d0']
+            r0 = p['r0']
+            f = max(f, max(0.05 / max(r0['w'], 1e-4), 0.05 / max(r0['h'], 1e-4)))
+            f = min(f, min(3.0 / max(r0['w'], 1e-4), 3.0 / max(r0['h'], 1e-4)))
+            w = r0['w'] * f
+            h = r0['h'] * f
+            s = max(0.2, min(4.0, r0.get('s', 1.0) * f))
+            mx, my = (t1.x + t2.x) / 2.0, (t1.y + t2.y) / 2.0
+            x = mx / W - p['fx'] * w
+            y = my / H - p['fy'] * h
+            blk.set_rect({'x': x, 'y': y, 'w': w, 'h': h, 's': s})
+        else:
+            st = touch.ud['lb_start_rect']
+            sx, sy = touch.ud['lb_start_pos']
+            dx = (touch.x - sx) / W
+            dy = (touch.y - sy) / H
+            x = max(-st['w'] + 0.05, min(0.95, st['x'] + dx))
+            y = max(-st['h'] + 0.05, min(0.95, st['y'] + dy))
+            blk.set_rect({'x': x, 'y': y, 'w': st['w'], 'h': st['h'],
+                          's': st.get('s', 1.0)})
+        return True
+
+    def on_touch_up(self, touch):
+        blk = touch.ud.get('lb')
+        if blk is None:
+            return super().on_touch_up(touch)
+        try:
+            touch.ungrab(self)
+        except Exception:
+            pass
+        ts = self._active.get(blk, [])
+        if touch in ts:
+            ts.remove(touch)
+        if self._pinch is not None and self._pinch.get('blk') is blk:
+            self._pinch = None
+        if len(ts) == 1:
+            t = ts[0]
+            t.ud['lb_start_pos'] = (t.x, t.y)
+            t.ud['lb_start_rect'] = dict(blk.rect())
+        elif not ts:
+            self._active.pop(blk, None)
+        save_layout()
+        return True
+
+    # -- actions -----------------------------------------------------------
+    def _reset(self, *a):
+        page = self._page()
+        if page is None:
+            return
+        if page.startswith('workshop.'):
+            reset_page('workshop')
+            reset_page(page)
+        else:
+            reset_page(page)
+        save_layout()
+
+    def _export_lines(self):
+        W, H = self._wh()
+        lines = [f'RACF LAYOUT 1 {int(W)}x{int(H)}']
+        ws = None
+        try:
+            ws = self.sm.get_screen('workshop')
+        except Exception:
+            ws = None
+        if ws is not None:
+            rail_blk = blocks_for('workshop').get('rail')
+            if rail_blk is not None:
+                r = get_rect('workshop', 'rail', rail_blk.default)
+                lines.append(_fmt_line('workshop', 'rail', r))
+            sec_blk = None
+            sections = [k for k, _ in getattr(ws, 'SECTIONS', [])] or WORKSHOP_SECTIONS
+            for key in sections:
+                page = 'workshop.' + key
+                blk = blocks_for(page).get('section')
+                if blk is None:
+                    continue
+                sec_blk = blk
+                r = get_rect(page, 'section', blk.default)
+                lines.append(_fmt_line(page, 'section', r))
+            _ = sec_blk
+        for name in self.sm.screen_names:
+            if name in ('workshop', 'layoutdebug'):
+                continue
+            for bid, blk in blocks_for(name).items():
+                r = get_rect(name, bid, blk.default)
+                lines.append(_fmt_line(name, bid, r))
+        return lines
 
     def _export(self, *a):
-        self._save_current()
-        lines = [f'RACF LAYOUT {int(Window.width)}x{int(Window.height)}']
-        for pid in self.pages:
-            for key, v in self.store[pid].items():
-                lines.append(f'{pid} | {key} | x={int(v[0])} y={int(v[1])} w={int(v[2])} h={int(v[3])} scale={v[4]:.2f}')
-        txt = '\n'.join(lines)
+        save_layout()
+        txt = '\n'.join(self._export_lines())
 
         content = BoxLayout(orientation='vertical', padding=8, spacing=8)
         ti = TextInput(text=txt, multiline=True, readonly=True, font_size='11sp')
