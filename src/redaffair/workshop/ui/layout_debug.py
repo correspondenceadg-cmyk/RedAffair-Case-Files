@@ -62,14 +62,17 @@ class LayoutEditorOverlay(FloatLayout):
         self.page_lbl = Label(text='', font_size='12sp', color=(1, 1, 1, 1))
         nextb = Button(text='>', font_size='20sp', size_hint_x=None, width=48)
         nextb.bind(on_press=self._next)
-        expb = Button(text='EXPORT', font_size='13sp', size_hint_x=None, width=92,
+        copyb = Button(text='COPY', font_size='13sp', size_hint_x=None, width=76,
+                       background_color=(0.0, 0.3, 0.35, 1), color=(1, 1, 1, 1))
+        copyb.bind(on_press=self._copy_coords)
+        expb = Button(text='VIEW', font_size='13sp', size_hint_x=None, width=68,
                       background_color=(0.35, 0, 0, 1), color=(1, 1, 1, 1))
         expb.bind(on_press=self._export)
-        rstb = Button(text='RESET', font_size='13sp', size_hint_x=None, width=76)
+        rstb = Button(text='RESET', font_size='12sp', size_hint_x=None, width=64)
         rstb.bind(on_press=self._reset)
         closeb = Button(text='X', font_size='18sp', size_hint_x=None, width=44)
         closeb.bind(on_press=self._close)
-        for w in (prevb, self.page_lbl, nextb, expb, rstb, closeb):
+        for w in (prevb, self.page_lbl, nextb, copyb, expb, rstb, closeb):
             bar.add_widget(w)
         self.add_widget(bar)
 
@@ -318,14 +321,36 @@ class LayoutEditorOverlay(FloatLayout):
         for name in self.sm.screen_names:
             if name in ('workshop', 'layoutdebug'):
                 continue
-            for bid, blk in blocks_for(name).items():
+            blocks = blocks_for(name)
+            if not blocks:
+                r = get_rect(name, 'content', {'x': 0.0, 'y': 0.0,
+                                               'w': 1.0, 'h': 1.0, 's': 1.0})
+                lines.append(_fmt_line(name, 'content', r))
+                continue
+            for bid, blk in blocks.items():
                 r = get_rect(name, bid, blk.default)
                 lines.append(_fmt_line(name, bid, r))
         return lines
 
-    def _export(self, *a):
+    def _coords_text(self):
         save_layout()
-        txt = '\n'.join(self._export_lines())
+        return '\n'.join(self._export_lines())
+
+    def _copy_coords(self, instance=None):
+        txt = self._coords_text()
+        copied = False
+        if Clipboard is not None:
+            try:
+                Clipboard.copy(txt)
+                copied = True
+            except Exception:
+                pass
+        if instance is not None:
+            instance.text = 'COPIED' if copied else 'NO CLIP'
+            Clock.schedule_once(lambda dt: setattr(instance, 'text', 'COPY'), 1.4)
+
+    def _export(self, *a):
+        txt = self._coords_text()
 
         content = BoxLayout(orientation='vertical', padding=8, spacing=8)
         ti = TextInput(text=txt, multiline=True, readonly=True, font_size='11sp')

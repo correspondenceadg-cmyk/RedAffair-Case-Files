@@ -405,6 +405,7 @@ class SplashScreen(Screen):
             Color(0, 0, 0, 1)
             self.bg_rect = Rectangle(size=self.size, pos=self.pos)
         self.layout.bind(size=self._update_bg_rect, pos=self._update_bg_rect)
+        self.layout.bind(size=self._keep_title_centered)
 
         if os.path.exists(asset_path('assets/splash_bg.png')):
             self.bg_image = Image(source=asset_path('assets/splash_bg.png'),
@@ -414,6 +415,9 @@ class SplashScreen(Screen):
 
         self.title_box = RelativeLayout(size_hint=(None, None),
                                         pos_hint={'center_x': 0.5, 'center_y': 0.5})
+        # hidden until it has been measured and centered (avoids a first-frame
+        # flash at the bottom-left corner)
+        self.title_box.opacity = 0
         title_text = 'RED AFFAIR:\nCASE FILES'
         title_font_size = '48sp'
         self.title_labels = []
@@ -475,16 +479,34 @@ class SplashScreen(Screen):
             if w > max_w: max_w = w
             if h > max_h: max_h = h
         self.title_box.size = (max_w + 4, max_h + 4)
+        self._keep_title_centered()
 
-    def _keep_title_centered(self, instance, size):
-        pass
+    def _keep_title_centered(self, instance=None, size=None):
+        w, h = self.title_box.size
+        lw = self.layout.width or Window.width
+        lh = self.layout.height or Window.height
+        self.title_box.pos = ((lw - w) / 2.0, (lh - h) / 2.0)
+
+    def _reveal_title(self, *args):
+        if self.title_box.opacity >= 1:
+            return
+        if (self.layout.width or 0) <= 1 or (self.layout.height or 0) <= 1:
+            Clock.schedule_once(self._reveal_title, 0.02)
+            return
+        self._keep_title_centered()
+        self.title_box.opacity = 1
+
+    def on_pre_enter(self):
+        Clock.schedule_once(self._reveal_title, 0)
 
     def on_enter(self):
         if _layout_editing():
             self.layout.opacity = 1
+            self._reveal_title()
             return
         self.spin_event = Clock.schedule_interval(self._rotate_spinner, 1 / 60.0)
         self.fade_out_event = Clock.schedule_once(self.start_fade_out, 10)
+        self._reveal_title()
 
     def _rotate_spinner(self, dt):
         self.spinner_scatter.rotation += 3
